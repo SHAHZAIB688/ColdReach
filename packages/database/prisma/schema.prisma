@@ -656,7 +656,9 @@ model UsageRecord {
 
 model AuditLog {
   id                String           @id @default(cuid())
-  workspaceId       String
+  // Nullable so platform-level (super admin) actions that are not scoped to a
+  // single workspace can be recorded in the same audit trail.
+  workspaceId       String?
   actorUserId       String?
   action            String
   entityType        String
@@ -664,7 +666,7 @@ model AuditLog {
   requestId         String?
   metadata          Json?
   occurredAt        DateTime         @default(now()) @db.Timestamptz(3)
-  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace         Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   actor             User?            @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
   workspaceMember   WorkspaceMember? @relation(fields: [workspaceMemberId], references: [id])
   workspaceMemberId String?
@@ -694,4 +696,16 @@ model EmailVerificationResult {
 
   @@index([workspaceId, leadId, checkedAt])
   @@index([workspaceId, status, checkedAt])
+}
+
+model PlatformSetting {
+  id                        String   @id @default("global")
+  registrationEnabled       Boolean  @default(true)
+  emailVerificationRequired Boolean  @default(true)
+  maintenanceMode           Boolean  @default(false)
+  defaultPlanId             String   @default("free")
+  maxWorkspacesPerUser      Int      @default(5)
+  supportEmail              String   @default("support@coldreach.app")
+  updatedByUserId           String?
+  updatedAt                 DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 }

@@ -3,23 +3,32 @@
 import {
   BarChart3,
   Bell,
+  Building2,
   ChevronDown,
   CircleHelp,
   CreditCard,
+  Gauge,
+  HeartPulse,
   Inbox,
   LayoutDashboard,
   ListFilter,
   LogOut,
   Mail,
   MailWarning,
+  Megaphone,
   Menu,
   Moon,
+  Package,
   PanelLeft,
+  Receipt,
+  RefreshCw,
+  ScrollText,
   Search,
   Send,
   Settings,
   ShieldCheck,
   Sun,
+  TrendingUp,
   UserCog,
   Users,
   X,
@@ -86,6 +95,52 @@ const workspaceNav: NavItem[] = [
   { label: 'Billing', href: '/billing', icon: CreditCard },
 ];
 
+/**
+ * Role-specific navigation rendered in place of the workspace navigation when a
+ * platform administrator is browsing the `/admin` route namespace. It reuses the
+ * same sidebar component and link styling; only the route set changes.
+ */
+const adminNavGroups: NavGroup[] = [
+  {
+    label: 'Overview',
+    items: [{ label: 'Admin Dashboard', href: '/admin/dashboard', icon: Gauge }],
+  },
+  {
+    label: 'Management',
+    items: [
+      { label: 'Users', href: '/admin/users', icon: Users },
+      { label: 'Workspaces', href: '/admin/workspaces', icon: Building2 },
+      { label: 'Campaigns', href: '/admin/campaigns', icon: Megaphone },
+      { label: 'Email Accounts', href: '/admin/email-accounts', icon: Mail },
+    ],
+  },
+  {
+    label: 'Monetization',
+    items: [
+      { label: 'Subscription Plans', href: '/admin/plans', icon: Package },
+      { label: 'Subscriptions', href: '/admin/subscriptions', icon: RefreshCw },
+      { label: 'Payments', href: '/admin/payments', icon: Receipt },
+      { label: 'Revenue Analytics', href: '/admin/revenue', icon: TrendingUp },
+    ],
+  },
+  {
+    label: 'Platform',
+    items: [
+      { label: 'Platform Analytics', href: '/admin/analytics', icon: BarChart3 },
+      { label: 'System Logs', href: '/admin/system-logs', icon: ScrollText },
+      { label: 'Email Provider Health', href: '/admin/providers', icon: HeartPulse },
+    ],
+  },
+  {
+    label: 'Settings',
+    items: [
+      { label: 'Platform Settings', href: '/admin/settings', icon: Settings },
+      { label: 'Admin Profile', href: '/admin/profile', icon: UserCog },
+      { label: 'Audit Logs', href: '/admin/audit-logs', icon: ShieldCheck },
+    ],
+  },
+];
+
 const crumbLabels: Record<string, string> = {
   dashboard: 'Overview',
   leads: 'Leads',
@@ -102,6 +157,15 @@ const crumbLabels: Record<string, string> = {
   callback: 'Connection',
   workspaces: 'Workspaces',
   new: 'New',
+  users: 'Users',
+  plans: 'Subscription plans',
+  subscriptions: 'Subscriptions',
+  payments: 'Payments',
+  revenue: 'Revenue analytics',
+  providers: 'Email provider health',
+  'system-logs': 'System logs',
+  'audit-logs': 'Audit logs',
+  profile: 'Admin profile',
 };
 
 function breadcrumbsFor(pathname: string) {
@@ -196,6 +260,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     (pendingInvitations?.length ?? 0) + (session.user.emailVerifiedAt ? 0 : 1);
 
   const initials = (session.user.name ?? session.user.email).slice(0, 2).toUpperCase();
+
+  const isPlatformAdmin = Boolean(session.user.isPlatformAdmin);
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
+  const showAdminNav = isPlatformAdmin && isAdminRoute;
+  const activeNavGroups = showAdminNav ? adminNavGroups : navGroups;
 
   const renderNavLink = (item: NavItem, compact: boolean) => {
     const Icon = item.icon;
@@ -354,7 +423,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           aria-label="Primary navigation"
         >
-          {navGroups.map((group) => (
+          {activeNavGroups.map((group) => (
             <div key={group.label} className="space-y-1.5">
               {!compact && (
                 <p className="px-3 text-[10px] leading-4 font-semibold tracking-[0.16em] text-sidebar-muted/70 uppercase">
@@ -372,13 +441,28 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="mt-3 shrink-0 space-y-1 border-t border-sidebar-border pt-3">
         {!compact && (
           <p className="px-3 pb-1 text-[10px] leading-4 font-semibold tracking-[0.16em] text-sidebar-muted/70 uppercase">
-            Workspace
+            {showAdminNav ? 'Application' : 'Workspace'}
           </p>
         )}
-        <nav className="space-y-0.5" aria-label="Workspace navigation">
-          {workspaceNav.map((item) => renderNavLink(item, compact))}
-          {session.user.isPlatformAdmin &&
-            renderNavLink({ label: 'Admin', href: '/admin', icon: ShieldCheck }, compact)}
+        <nav
+          className="space-y-0.5"
+          aria-label={showAdminNav ? 'Application navigation' : 'Workspace navigation'}
+        >
+          {showAdminNav ? (
+            renderNavLink(
+              { label: 'Back to app', href: '/dashboard', icon: LayoutDashboard },
+              compact,
+            )
+          ) : (
+            <>
+              {workspaceNav.map((item) => renderNavLink(item, compact))}
+              {isPlatformAdmin &&
+                renderNavLink(
+                  { label: 'Admin', href: '/admin/dashboard', icon: ShieldCheck },
+                  compact,
+                )}
+            </>
+          )}
         </nav>
       </div>
     </div>

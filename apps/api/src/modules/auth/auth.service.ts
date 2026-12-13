@@ -1,7 +1,9 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import type {
@@ -119,10 +121,31 @@ export class AuthService {
     return rawToken;
   }
 
+  private async getPlatformSettings(): Promise<{
+    registrationEnabled: boolean;
+    maintenanceMode: boolean;
+  }> {
+    const row = await this.prisma.client.platformSetting.findUnique({
+      where: { id: 'global' },
+      select: { registrationEnabled: true, maintenanceMode: true },
+    });
+    return {
+      registrationEnabled: row?.registrationEnabled ?? true,
+      maintenanceMode: row?.maintenanceMode ?? false,
+    };
+  }
+
   async register(
     dto: RegisterDto,
   ): Promise<{ sessionToken: string; session: AuthSessionResponse; devVerificationToken?: string }> {
     const email = normalizeEmail(dto.email);
+
+    const settings = await this.getPlatformSettings();
+    if (!settings.registrationEnabled) {
+      throw new ForbiddenException(
+        'New account registration is currently disabled by the platform administrator.',
+      );
+    }
 
     const existing = await this.prisma.client.user.findUnique({
       where: { email },
@@ -196,6 +219,7 @@ export class AuthService {
         name: true,
         passwordHash: true,
         emailVerifiedAt: true,
+        isPlatformAdmin: true,
         createdAt: true,
       },
     });
@@ -210,6 +234,13 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password.');
     }
 
+    const settings = await this.getPlatformSettings();
+    if (settings.maintenanceMode && !user.isPlatformAdmin) {
+      throw new ServiceUnavailableException(
+        'ColdReach is temporarily under maintenance. Please try again later.',
+      );
+    }
+
     const workspaces = await this.getUserWorkspaces(user.id);
     const activeWorkspaceId = this.resolveActiveWorkspaceId(null, workspaces);
     const sessionToken = await this.createSession(user.id, activeWorkspaceId);
@@ -219,8 +250,25 @@ export class AuthService {
       email: user.email,
       name: user.name,
       emailVerifiedAt: user.emailVerifiedAt ? user.emailVerifiedAt.toISOString() : null,
+      isPlatformAdmin: user.isPlatformAdmin,
       createdAt: user.createdAt.toISOString(),
     };
+
+    if (user.isPlatformAdmin) {
+      // Record privileged sign-ins in the platform audit trail. Failures here
+      // must never block a valid login.
+      await this.prisma.client.auditLog
+        .create({
+          data: {
+            actorUserId: user.id,
+            action: 'admin.login',
+            entityType: 'User',
+            entityId: user.id,
+            metadata: { targetEmail: user.email, result: 'success' },
+          },
+        })
+        .catch(() => undefined);
+    }
 
     return {
       sessionToken,

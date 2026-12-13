@@ -1,9 +1,27 @@
 import { resolve } from 'node:path';
+import argon2 from 'argon2';
 import { config as loadDotEnv } from 'dotenv';
 
 import { createPrismaClient } from '../src/index.js';
 
 loadDotEnv({ path: resolve(process.cwd(), '../../.env') });
+
+const DEFAULT_ADMIN_EMAIL = 'admin@coldreach.local';
+const DEFAULT_ADMIN_NAME = 'ColdReach Platform Admin';
+
+/**
+ * Hashes a seed password with the same argon2id parameters used by the API so
+ * the seeded administrator can authenticate through the normal login flow.
+ */
+async function hashSeedPassword(password: string): Promise<string> {
+  return argon2.hash(password, {
+    type: argon2.argon2id,
+    memoryCost: 65536, // 64 MiB
+    timeCost: 3,
+    parallelism: 1,
+    raw: false,
+  });
+}
 
 function getLocalDevelopmentDatabaseUrl(): string {
   if (process.env.NODE_ENV !== 'development') {
@@ -27,14 +45,34 @@ async function seed(): Promise<void> {
   const prisma = createPrismaClient(getLocalDevelopmentDatabaseUrl());
 
   try {
+    const adminEmail = (process.env.ADMIN_EMAIL?.trim() || DEFAULT_ADMIN_EMAIL).toLowerCase();
+    const adminName = process.env.ADMIN_NAME?.trim() || DEFAULT_ADMIN_NAME;
+    const adminPassword = process.env.ADMIN_PASSWORD;
+
+    const adminPasswordHash = adminPassword ? await hashSeedPassword(adminPassword) : undefined;
+
     const user = await prisma.user.upsert({
-      where: { email: 'admin@coldreach.local' },
-      update: {},
+      where: { email: adminEmail },
+      update: {
+        name: adminName,
+        isPlatformAdmin: true,
+        emailVerifiedAt: new Date(),
+        ...(adminPasswordHash ? { passwordHash: adminPasswordHash } : {}),
+      },
       create: {
-        email: 'admin@coldreach.local',
-        name: 'ColdReach Development Admin',
+        email: adminEmail,
+        name: adminName,
+        isPlatformAdmin: true,
+        emailVerifiedAt: new Date(),
+        ...(adminPasswordHash ? { passwordHash: adminPasswordHash } : {}),
       },
     });
+
+    if (!adminPasswordHash) {
+      console.warn(
+        `ADMIN_PASSWORD is not set; seeded user ${adminEmail} has no password and cannot log in.`,
+      );
+    }
 
     const workspace = await prisma.workspace.upsert({
       where: { slug: 'coldreach-development' },
@@ -110,6 +148,7 @@ async function seed(): Promise<void> {
     });
 
     console.info('Development seed completed for the local ColdReach workspace.');
+    console.info(`Platform admin: ${adminEmail} (isPlatformAdmin: true)`);
     console.info(`Development owner membership: ${member.id}`);
   } finally {
     await prisma.$disconnect();
