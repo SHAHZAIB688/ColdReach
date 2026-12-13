@@ -13,9 +13,9 @@ export function Table({
   ...props
 }: TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-x-auto rounded-xl border border-border bg-surface">
+    <div className="w-full overflow-x-auto rounded-2xl border border-border bg-surface shadow-card">
       <table
-        className={cn('w-full border-collapse text-left text-sm', className)}
+        className={cn('w-full min-w-[640px] border-collapse text-left text-sm', className)}
         {...props}
       />
     </div>
@@ -29,7 +29,7 @@ export function TableHeader({
   return (
     <thead
       className={cn(
-        'border-b border-border bg-muted/50 text-xs font-medium uppercase tracking-wider text-muted-foreground',
+        'border-b border-border bg-surface-muted text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase',
         className,
       )}
       {...props}
@@ -50,7 +50,10 @@ export function TableRow({
 }: HTMLAttributes<HTMLTableRowElement>) {
   return (
     <tr
-      className={cn('transition-colors hover:bg-muted/40', className)}
+      className={cn(
+        'transition-colors duration-150 hover:bg-accent-soft/40 data-[state=selected]:bg-accent-soft/60',
+        className,
+      )}
       {...props}
     />
   );
@@ -60,7 +63,7 @@ export function TableHead({
   className,
   ...props
 }: ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th className={cn('px-4 py-3 font-medium', className)} {...props} />;
+  return <th className={cn('px-4 py-3 font-semibold whitespace-nowrap', className)} {...props} />;
 }
 
 export function TableCell({
@@ -69,7 +72,7 @@ export function TableCell({
   ...props
 }: TdHTMLAttributes<HTMLTableCellElement> & { children?: ReactNode }) {
   return (
-    <td className={cn('px-4 py-3 text-foreground', className)} {...props}>
+    <td className={cn('px-4 py-3.5 align-middle text-foreground', className)} {...props}>
       {children}
     </td>
   );

@@ -4,7 +4,6 @@ import {
   Inbox as InboxIcon,
   MailOpen,
   RefreshCw,
-  Search,
   User,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -21,9 +20,9 @@ import {
   CardHeader,
   CardTitle,
   EmptyState,
-  Input,
+  SearchInput,
   Select,
-  TableSkeleton,
+  Skeleton,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -114,6 +113,8 @@ export default function InboxPage() {
     <AppShell>
       <div className="space-y-6">
         <PageHeader
+          eyebrow="Outreach"
+          icon={<InboxIcon className="h-5 w-5" />}
           title="Inbox"
           description="Unified conversations from Gmail and Microsoft Graph sending accounts."
           actions={
@@ -136,58 +137,49 @@ export default function InboxPage() {
         />
 
         {syncNotice && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-300">
+          <div className="rounded-xl border border-success/25 bg-success/10 px-4 py-2.5 text-sm text-success">
             {syncNotice}
           </div>
         )}
         {syncError && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-600 dark:text-red-400">
+          <div className="rounded-xl border border-danger/25 bg-danger/10 px-4 py-2.5 text-sm text-danger">
             {syncError}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Tabs
-            value={statusFilter}
-            onValueChange={(v) => setStatusFilter(v as ConversationStatus | '')}
-            defaultValue=""
-          >
-            <TabsList>
-              <TabsTrigger value="">All</TabsTrigger>
-              <TabsTrigger value="OPEN">Open</TabsTrigger>
-              <TabsTrigger value="CLOSED">Closed</TabsTrigger>
-              <TabsTrigger value="ARCHIVED">Archived</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={readFilter}
-              onChange={(e) =>
-                setReadFilter(e.target.value as 'true' | 'false' | '')
-              }
-              className="w-36"
-            >
-              <option value="">All messages</option>
-              <option value="false">Unread only</option>
-              <option value="true">Read only</option>
-            </Select>
-            <div className="relative w-64">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search lead, subject..."
-                className="pl-9"
-              />
+        {isLoading ? (
+          <div className="grid gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-3">
+              <Card className="space-y-2 p-4">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <Skeleton key={idx} className="h-9 w-full rounded-xl" />
+                ))}
+              </Card>
+            </div>
+            <div className="lg:col-span-4">
+              <Card className="space-y-3 p-4">
+                {Array.from({ length: 5 }).map((_, idx) => (
+                  <div key={idx} className="flex items-center gap-3">
+                    <Skeleton className="h-9 w-9 rounded-full" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-3.5 w-2/3" />
+                      <Skeleton className="h-3 w-1/2" />
+                    </div>
+                  </div>
+                ))}
+              </Card>
+            </div>
+            <div className="lg:col-span-5">
+              <Card className="space-y-3">
+                <Skeleton className="h-5 w-40" />
+                <Skeleton className="h-3 w-56" />
+                <Skeleton className="h-24 w-full rounded-xl" />
+                <Skeleton className="h-24 w-full rounded-xl" />
+              </Card>
             </div>
           </div>
-        </div>
-
-        {isLoading ? (
-          <TableSkeleton rows={5} />
         ) : isError ? (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-600 dark:text-red-400">
+          <div className="rounded-2xl border border-danger/25 bg-danger/10 p-6 text-sm text-danger">
             {error instanceof ApiError
               ? error.message
               : 'Unable to load inbox conversations.'}
@@ -200,68 +192,147 @@ export default function InboxPage() {
           />
         ) : (
           <div className="grid gap-4 lg:grid-cols-12">
-            <Card className="p-2 lg:col-span-4">
-              <div className="divide-y divide-border">
-                {conversations.map((conv) => {
-                  const leadName =
-                    [conv.lead.firstName, conv.lead.lastName]
-                      .filter(Boolean)
-                      .join(' ') || conv.lead.email;
-                  return (
-                    <button
-                      key={conv.id}
-                      type="button"
-                      onClick={() =>
-                        void handleSelectConversation(conv.id, conv.isRead)
-                      }
-                      className={cn(
-                        'w-full rounded-lg p-3 text-left transition-colors hover:bg-muted',
-                        activeConversationId === conv.id && 'bg-muted',
-                      )}
+            <aside className="space-y-4 lg:col-span-3">
+              <Card className="p-4">
+                <Tabs
+                  value={statusFilter}
+                  onValueChange={(v) =>
+                    setStatusFilter(v as ConversationStatus | '')
+                  }
+                  defaultValue=""
+                  className="space-y-3"
+                >
+                  <p className="text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                    Folders
+                  </p>
+                  <TabsList className="flex w-full flex-col items-stretch gap-1">
+                    <TabsTrigger value="" className="flex w-full justify-start">
+                      All
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="OPEN"
+                      className="flex w-full justify-start"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          {!conv.isRead && (
-                            <span
-                              className="h-2 w-2 shrink-0 rounded-full bg-blue-600"
-                              aria-label="Unread"
-                            />
-                          )}
-                          <span className="truncate text-sm font-medium text-foreground">
-                            {leadName}
-                          </span>
-                        </div>
-                        <Badge
-                          variant={
-                            conv.status === 'OPEN'
-                              ? 'info'
-                              : conv.status === 'CLOSED'
-                                ? 'success'
-                                : 'default'
-                          }
-                        >
-                          {conv.status}
-                        </Badge>
-                      </div>
-                      <p className="mt-0.5 truncate text-xs font-medium text-foreground">
-                        {conv.subject ?? '(no subject)'}
-                      </p>
-                      <p className="mt-1 truncate text-xs text-muted-foreground">
-                        {conv.lastMessagePreview ?? conv.lead.email}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
+                      Open
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="CLOSED"
+                      className="flex w-full justify-start"
+                    >
+                      Closed
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="ARCHIVED"
+                      className="flex w-full justify-start"
+                    >
+                      Archived
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </Card>
 
-            <div className="space-y-4 lg:col-span-8">
+              <Card className="space-y-3 p-4">
+                <p className="text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                  Filters
+                </p>
+                <Select
+                  value={readFilter}
+                  onChange={(e) =>
+                    setReadFilter(e.target.value as 'true' | 'false' | '')
+                  }
+                  className="w-full"
+                >
+                  <option value="">All messages</option>
+                  <option value="false">Unread only</option>
+                  <option value="true">Read only</option>
+                </Select>
+                <SearchInput
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search lead, subject..."
+                  aria-label="Search conversations"
+                  className="w-full"
+                />
+              </Card>
+            </aside>
+
+            <section className="lg:col-span-4">
+              <Card className="p-2">
+                <div className="flex flex-col gap-1">
+                  {conversations.map((conv) => {
+                    const leadName =
+                      [conv.lead.firstName, conv.lead.lastName]
+                        .filter(Boolean)
+                        .join(' ') || conv.lead.email;
+                    const initials = leadName.slice(0, 2).toUpperCase();
+                    return (
+                      <button
+                        key={conv.id}
+                        type="button"
+                        onClick={() =>
+                          void handleSelectConversation(conv.id, conv.isRead)
+                        }
+                        className={cn(
+                          'flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors hover:bg-accent-soft/50',
+                          !conv.isRead && 'bg-accent-soft/40',
+                          activeConversationId === conv.id &&
+                            'bg-accent-soft/60 ring-1 ring-accent/20 ring-inset',
+                        )}
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
+                          {initials}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              {!conv.isRead && (
+                                <span
+                                  className="h-2 w-2 shrink-0 rounded-full bg-accent"
+                                  aria-label="Unread"
+                                />
+                              )}
+                              <span
+                                className={cn(
+                                  'truncate text-sm text-foreground',
+                                  conv.isRead ? 'font-medium' : 'font-semibold',
+                                )}
+                              >
+                                {leadName}
+                              </span>
+                            </div>
+                            <Badge
+                              variant={
+                                conv.status === 'OPEN'
+                                  ? 'info'
+                                  : conv.status === 'CLOSED'
+                                    ? 'success'
+                                    : 'default'
+                              }
+                            >
+                              {conv.status}
+                            </Badge>
+                          </div>
+                          <p className="mt-0.5 truncate text-xs font-medium text-foreground">
+                            {conv.subject ?? '(no subject)'}
+                          </p>
+                          <p className="mt-1 truncate text-xs text-muted-foreground">
+                            {conv.lastMessagePreview ?? conv.lead.email}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Card>
+            </section>
+
+            <section className="space-y-4 lg:col-span-5">
               {detail && (
                 <>
                   <Card>
                     <CardHeader>
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
+                        <div className="min-w-0">
                           <CardTitle>
                             {detail.subject ?? 'Conversation'}
                           </CardTitle>
@@ -312,8 +383,8 @@ export default function InboxPage() {
                           className={cn(
                             'rounded-xl border p-4 text-sm',
                             msg.direction === 'INBOUND'
-                              ? 'border-blue-500/30 bg-blue-500/5'
-                              : 'border-border bg-muted/30',
+                              ? 'border-accent/20 bg-tint-blue/50'
+                              : 'border-border bg-surface-muted',
                           )}
                         >
                           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -381,7 +452,7 @@ export default function InboxPage() {
                   </Card>
                 </>
               )}
-            </div>
+            </section>
           </div>
         )}
       </div>

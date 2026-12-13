@@ -1,6 +1,6 @@
 'use client';
 
-import { Bold, Eye, Italic, Link2, List, Send } from 'lucide-react';
+import { Bold, Braces, Eye, Italic, Link2, List, Send } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { PreviewEmailResponse } from '@coldreach/shared';
 
@@ -121,31 +121,34 @@ export function EmailEditor({
 
   return (
     <div className="space-y-4">
-      <FormField label="Subject" htmlFor="step-subject">
-        <Input
-          id="step-subject"
-          value={subject}
-          onChange={(e) =>
-            onChange({ subject: e.target.value, bodyText, bodyHtml })
-          }
-          placeholder="Quick question about {{company}}"
-        />
-      </FormField>
+      <div className="space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-card">
+        <FormField label="Subject" htmlFor="step-subject">
+          <Input
+            id="step-subject"
+            value={subject}
+            onChange={(e) =>
+              onChange({ subject: e.target.value, bodyText, bodyHtml })
+            }
+            placeholder="Quick question about {{company}}"
+          />
+        </FormField>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs font-medium text-muted-foreground">
-          Variables:
-        </span>
-        {VARIABLES.map((v) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => insertVariable(v)}
-            className="rounded-md border border-border bg-muted/50 px-2 py-0.5 text-xs font-mono text-foreground hover:bg-muted"
-          >
-            {v}
-          </button>
-        ))}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Braces className="h-3.5 w-3.5 text-accent" />
+            Variables:
+          </span>
+          {VARIABLES.map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => insertVariable(v)}
+              className="rounded-full border border-border bg-surface-muted px-2.5 py-1 font-mono text-xs text-muted-foreground transition-colors hover:border-accent/30 hover:bg-accent-soft hover:text-accent"
+            >
+              {v}
+            </button>
+          ))}
+        </div>
       </div>
 
       <Tabs
@@ -170,13 +173,13 @@ export function EmailEditor({
         </TabsList>
 
         <TabsContent value="rich">
-          <div className="overflow-hidden rounded-xl border border-border bg-surface">
-            <div className="flex items-center gap-1 border-b border-border bg-muted/40 px-2 py-1.5">
+          <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+            <div className="flex items-center gap-1 border-b border-border bg-surface-muted px-2.5 py-2">
               <button
                 type="button"
                 onClick={() => applyFormat('bold')}
                 aria-label="Bold"
-                className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-accent"
               >
                 <Bold className="h-4 w-4" />
               </button>
@@ -184,7 +187,7 @@ export function EmailEditor({
                 type="button"
                 onClick={() => applyFormat('italic')}
                 aria-label="Italic"
-                className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-accent"
               >
                 <Italic className="h-4 w-4" />
               </button>
@@ -192,7 +195,7 @@ export function EmailEditor({
                 type="button"
                 onClick={() => applyFormat('insertUnorderedList')}
                 aria-label="Bullet list"
-                className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-accent"
               >
                 <List className="h-4 w-4" />
               </button>
@@ -200,7 +203,7 @@ export function EmailEditor({
                 type="button"
                 onClick={applyLink}
                 aria-label="Insert link"
-                className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-accent"
               >
                 <Link2 className="h-4 w-4" />
               </button>
@@ -218,7 +221,7 @@ export function EmailEditor({
                   bodyHtml: el.innerHTML,
                 });
               }}
-              className="min-h-[160px] p-3 text-sm text-foreground focus:outline-none"
+              className="min-h-[180px] p-4 text-sm leading-6 text-foreground focus:outline-none"
             />
           </div>
         </TabsContent>
@@ -231,11 +234,12 @@ export function EmailEditor({
               onChange({ subject, bodyText: e.target.value, bodyHtml })
             }
             placeholder="Hi {{firstName}},&#10;&#10;Noticed your work at {{company}}..."
+            className="min-h-[180px] rounded-2xl font-mono text-[13px] leading-6"
           />
         </TabsContent>
 
         <TabsContent value="preview">
-          <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
+          <div className="space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-card">
             {previewEmail.isPending ? (
               <p className="text-xs text-muted-foreground">
                 Rendering preview...
@@ -252,7 +256,7 @@ export function EmailEditor({
                     </Badge>
                   )}
                 </div>
-                <div className="whitespace-pre-wrap rounded-lg border border-border bg-surface p-3 text-sm text-foreground">
+                <div className="whitespace-pre-wrap rounded-xl border border-border bg-surface-muted/40 p-4 text-sm leading-6 text-foreground">
                   {preview.bodyText}
                 </div>
               </div>
@@ -282,19 +286,15 @@ export function EmailEditor({
                 </Button>
               </div>
               {!emailAccountId && (
-                <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                <p className="mt-1 text-xs text-warning">
                   Select a sending account in Step 3 to send a test email.
                 </p>
               )}
               {testMessage && (
-                <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400">
-                  {testMessage}
-                </p>
+                <p className="mt-1 text-xs text-success">{testMessage}</p>
               )}
               {testError && (
-                <p className="mt-1 text-xs text-red-600 dark:text-red-400">
-                  {testError}
-                </p>
+                <p className="mt-1 text-xs text-danger">{testError}</p>
               )}
             </div>
           </div>

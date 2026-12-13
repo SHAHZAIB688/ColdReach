@@ -1,6 +1,8 @@
 'use client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import { ToastProvider } from '@/components/ui/toast';
 import {
   createContext,
   useContext,
@@ -31,9 +33,7 @@ export function Providers({ children }: Readonly<{ children: ReactNode }>) {
 
   useEffect(() => {
     const saved = window.localStorage.getItem('coldreach-theme');
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const initial: Theme =
-      saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light';
+    const initial: Theme = saved === 'dark' ? 'dark' : 'light';
     setTheme(initial);
     document.documentElement.classList.toggle('dark', initial === 'dark');
   }, []);
@@ -49,7 +49,9 @@ export function Providers({ children }: Readonly<{ children: ReactNode }>) {
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>{children}</ToastProvider>
+      </QueryClientProvider>
     </ThemeContext.Provider>
   );
 }

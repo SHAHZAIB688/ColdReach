@@ -1,6 +1,15 @@
 'use client';
 
-import { Info } from 'lucide-react';
+import {
+  AlertTriangle,
+  BarChart3,
+  CheckCircle2,
+  Info,
+  Mail,
+  MailCheck,
+  Megaphone,
+  MessageSquareReply,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { AnalyticsDateRange } from '@coldreach/shared';
 
@@ -13,7 +22,9 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  ChartCard,
   MetricCardSkeleton,
+  StatCard,
   Table,
   TableBody,
   TableCell,
@@ -49,6 +60,7 @@ export default function AnalyticsPage() {
     <AppShell>
       <div className="space-y-6">
         <PageHeader
+          icon={<BarChart3 className="h-5 w-5" />}
           title="Analytics"
           description="Workspace outreach volume, verified deliveries, reply trends, and account health."
           actions={
@@ -73,80 +85,64 @@ export default function AnalyticsPage() {
             ))}
           </div>
         ) : isError ? (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-600 dark:text-red-400">
-            {error instanceof ApiError
-              ? error.message
-              : 'Unable to load analytics.'}
+          <div className="flex items-start gap-3 rounded-2xl border border-red-500/25 bg-red-500/10 p-5 text-sm text-red-600 shadow-card dark:text-red-400">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              {error instanceof ApiError
+                ? error.message
+                : 'Unable to load analytics.'}
+            </span>
           </div>
         ) : data ? (
           <>
-            <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
+            <div className="flex items-start gap-2.5 rounded-2xl border border-accent/20 bg-accent-soft/40 px-4 py-3 text-xs text-muted-foreground shadow-card">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               <span>{data.overview.deliverySemanticsNote}</span>
             </div>
 
             {/* Overview Metrics */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Card className="p-5">
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  Accepted by Provider
-                </p>
-                <p className="mt-2 text-2xl font-semibold">
-                  {data.overview.acceptedByProvider.toLocaleString()}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Queued: {data.overview.queued.toLocaleString()}
-                </p>
-              </Card>
-
-              <Card className="p-5">
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  Confirmed Deliveries
-                </p>
-                <p className="mt-2 text-2xl font-semibold">
-                  {data.overview.confirmedDeliveries.toLocaleString()}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Provider-verified delivery events
-                </p>
-              </Card>
-
-              <Card className="p-5">
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  Replies
-                </p>
-                <p className="mt-2 text-2xl font-semibold">
-                  {data.overview.replied.toLocaleString()}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Reply rate: {data.overview.replyRatePercent}%
-                </p>
-              </Card>
-
-              <Card className="p-5">
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  Bounces & Failures
-                </p>
-                <p className="mt-2 text-2xl font-semibold">
-                  {data.overview.bounced.toLocaleString()} /{' '}
-                  {data.overview.failed.toLocaleString()}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Bounce rate: {data.overview.bounceRatePercent}% · Unsub:{' '}
-                  {data.overview.unsubscribed}
-                </p>
-              </Card>
+              <StatCard
+                label="Accepted by provider"
+                value={data.overview.acceptedByProvider.toLocaleString()}
+                hint={`Queued: ${data.overview.queued.toLocaleString()}`}
+                tone="indigo"
+                icon={<MailCheck className="h-4 w-4" />}
+              />
+              <StatCard
+                label="Confirmed deliveries"
+                value={data.overview.confirmedDeliveries.toLocaleString()}
+                hint="Provider-verified delivery events"
+                tone="emerald"
+                icon={<CheckCircle2 className="h-4 w-4" />}
+              />
+              <StatCard
+                label="Replies"
+                value={data.overview.replied.toLocaleString()}
+                hint={`Reply rate: ${data.overview.replyRatePercent}%`}
+                tone="cyan"
+                icon={<MessageSquareReply className="h-4 w-4" />}
+              />
+              <StatCard
+                label="Bounces and failures"
+                value={`${data.overview.bounced.toLocaleString()} / ${data.overview.failed.toLocaleString()}`}
+                hint={`Bounce rate: ${data.overview.bounceRatePercent}% · Unsub: ${data.overview.unsubscribed}`}
+                tone="rose"
+                icon={<AlertTriangle className="h-4 w-4" />}
+              />
             </div>
 
             {/* Daily Activity, Reply & Bounce Trends */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Daily Activity, Reply & Bounce Trends ({range})</CardTitle>
-                <CardDescription>
-                  Provider-accepted sends, replies, and bounces per UTC day
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
+            <ChartCard
+              title={`Daily activity (${range})`}
+              description="Provider-accepted sends, replies, and bounces per UTC day."
+              action={
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <span className="grad-accent h-2.5 w-2.5 rounded-full" />
+                  Accepted
+                </span>
+              }
+            >
                 <div className="space-y-3">
                   {data.dailyActivity.slice(-14).map((point) => {
                     const accPct = Math.round(
@@ -160,13 +156,14 @@ export default function AnalyticsPage() {
                         <span className="col-span-3 font-mono text-muted-foreground sm:col-span-2">
                           {point.date}
                         </span>
-                        <div className="col-span-5 h-3 overflow-hidden rounded-full bg-muted sm:col-span-7">
+                        <div className="col-span-5 h-2.5 overflow-hidden rounded-full bg-muted sm:col-span-7">
                           <div
                             style={{ width: `${accPct}%` }}
-                            className="h-full rounded-full bg-foreground"
+                            title={`${point.acceptedByProvider} accepted`}
+                            className="grad-accent h-full rounded-full transition-[width] duration-300"
                           />
                         </div>
-                        <span className="col-span-4 text-right text-muted-foreground sm:col-span-3">
+                        <span className="col-span-4 text-right tabular-nums text-muted-foreground sm:col-span-3">
                           {point.acceptedByProvider} acc · {point.replied} rep ·{' '}
                           {point.bounced} bnc
                         </span>
@@ -174,8 +171,7 @@ export default function AnalyticsPage() {
                     );
                   })}
                 </div>
-              </CardContent>
-            </Card>
+            </ChartCard>
 
             {/* Campaign Comparison */}
             <Card>
@@ -187,9 +183,14 @@ export default function AnalyticsPage() {
               </CardHeader>
               <CardContent>
                 {data.campaigns.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No campaigns in this workspace yet.
-                  </p>
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-surface-muted/40 px-6 py-12 text-center">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                      <Megaphone className="h-5 w-5" />
+                    </span>
+                    <p className="text-sm text-muted-foreground">
+                      No campaigns in this workspace yet.
+                    </p>
+                  </div>
                 ) : (
                   <Table>
                     <TableHeader>
@@ -235,9 +236,14 @@ export default function AnalyticsPage() {
               </CardHeader>
               <CardContent>
                 {data.sendingAccounts.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No sending accounts connected yet.
-                  </p>
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-surface-muted/40 px-6 py-12 text-center">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                      <Mail className="h-5 w-5" />
+                    </span>
+                    <p className="text-sm text-muted-foreground">
+                      No sending accounts connected yet.
+                    </p>
+                  </div>
                 ) : (
                   <Table>
                     <TableHeader>

@@ -25,15 +25,20 @@ export function Dialog({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+      className="motion-fade fixed inset-0 z-50 flex items-end justify-center bg-[#172033]/45 p-3 backdrop-blur-[2px] sm:items-center sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -41,23 +46,23 @@ export function Dialog({
     >
       <div
         className={cn(
-          'w-full max-w-lg rounded-xl border border-border bg-surface p-6 text-foreground shadow-xl',
+          'motion-pop max-h-[calc(100vh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface p-6 text-foreground shadow-pop sm:max-h-[calc(100vh-3rem)]',
           className,
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1.5">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
             {description && (
-              <p className="text-sm text-muted-foreground">{description}</p>
+              <p className="text-sm leading-6 text-muted-foreground">{description}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-accent"
           >
             <X className="h-4 w-4" />
           </button>

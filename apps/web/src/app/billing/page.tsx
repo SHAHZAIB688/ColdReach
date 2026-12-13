@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, CreditCard, ExternalLink } from 'lucide-react';
+import { Check, CreditCard, ExternalLink, FileText, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import type { PlanId } from '@coldreach/shared';
 
@@ -14,6 +14,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  EmptyState,
   MetricCardSkeleton,
   Table,
   TableBody,
@@ -135,6 +136,7 @@ export default function BillingPage() {
         <PageHeader
           title="Billing & Subscription"
           description="Manage workspace plan limits, usage quotas, and invoice history."
+          icon={<CreditCard className="h-5 w-5" />}
           actions={
             canManageBilling && data?.subscription.id ? (
               <div className="flex gap-2">
@@ -162,12 +164,12 @@ export default function BillingPage() {
         />
 
         {actionError && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-600 dark:text-red-400">
+          <div className="rounded-xl border border-red-500/25 bg-red-500/5 px-4 py-2.5 text-sm text-danger">
             {actionError}
           </div>
         )}
         {actionSuccess && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-300">
+          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-2.5 text-sm text-emerald-700">
             {actionSuccess}
           </div>
         )}
@@ -179,26 +181,32 @@ export default function BillingPage() {
             ))}
           </div>
         ) : isError ? (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-600 dark:text-red-400">
+          <div className="rounded-xl border border-red-500/25 bg-red-500/5 p-6 text-sm text-danger">
             {error instanceof ApiError
               ? error.message
               : 'Unable to load billing information.'}
           </div>
         ) : data ? (
           <>
-            <Card>
+            <Card className="relative overflow-hidden border-accent/25 bg-surface">
+              <div className="grad-primary absolute inset-x-0 top-0 h-1" />
               <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <CardTitle className="flex items-center gap-2">
-                      <CreditCard className="h-4 w-4 text-muted-foreground" />
-                      Current Plan: {data.currentPlan.name}
-                    </CardTitle>
-                    <CardDescription>
-                      {data.currentPlan.description}
-                    </CardDescription>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+                      <Sparkles className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <CreditCard className="h-4 w-4 text-muted-foreground" />
+                        Current Plan: {data.currentPlan.name}
+                      </CardTitle>
+                      <CardDescription>
+                        {data.currentPlan.description}
+                      </CardDescription>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge
                       variant={
                         data.subscription.status === 'ACTIVE'
@@ -225,7 +233,7 @@ export default function BillingPage() {
                   return (
                     <div
                       key={item.label}
-                      className="space-y-2 rounded-lg border border-border p-4"
+                      className="space-y-2 rounded-xl border border-border bg-surface-muted/40 p-4"
                     >
                       <div className="flex justify-between text-xs">
                         <span className="text-muted-foreground">{item.label}</span>
@@ -238,7 +246,7 @@ export default function BillingPage() {
                         <div
                           style={{ width: `${pct}%` }}
                           className={`h-full rounded-full ${
-                            pct >= 90 ? 'bg-red-500' : 'bg-foreground'
+                            pct >= 90 ? 'bg-danger' : 'bg-accent'
                           }`}
                         />
                       </div>
@@ -254,49 +262,49 @@ export default function BillingPage() {
                 return (
                   <Card
                     key={plan.id}
-                    className={
+                    className={`flex h-full flex-col ${
                       isCurrent ? 'border-accent ring-1 ring-accent/20' : ''
-                    }
+                    }`}
                   >
                     <CardHeader>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <CardTitle>{plan.name}</CardTitle>
                         {isCurrent && <Badge variant="info">Current</Badge>}
                       </div>
                       <CardDescription>{plan.description}</CardDescription>
                     </CardHeader>
-                    <CardContent>
-                      <p className="text-3xl font-semibold">
+                    <CardContent className="flex flex-1 flex-col">
+                      <p className="text-3xl font-semibold text-foreground">
                         ${(plan.monthlyPriceCents / 100).toFixed(0)}
                         <span className="text-sm font-normal text-muted-foreground">
                           /mo
                         </span>
                       </p>
-                      <ul className="space-y-1.5 text-xs text-muted-foreground">
+                      <ul className="flex-1 space-y-1.5 text-xs text-muted-foreground">
                         <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                          <Check className="h-3.5 w-3.5 text-success" />
                           {plan.limits.teamMembers} team members
                         </li>
                         <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                          <Check className="h-3.5 w-3.5 text-success" />
                           {plan.limits.leads.toLocaleString()} leads
                         </li>
                         <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                          <Check className="h-3.5 w-3.5 text-success" />
                           {plan.limits.emailAccounts} email accounts
                         </li>
                         <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                          <Check className="h-3.5 w-3.5 text-success" />
                           {plan.limits.monthlyEmails.toLocaleString()} emails/mo
                         </li>
                         <li className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                          <Check className="h-3.5 w-3.5 text-success" />
                           {plan.limits.verificationCredits.toLocaleString()}{' '}
                           verifications/mo
                         </li>
                       </ul>
                       <Button
-                        className="w-full"
+                        className="mt-auto w-full"
                         variant={isCurrent ? 'secondary' : 'primary'}
                         disabled={
                           isCurrent ||
@@ -321,16 +329,26 @@ export default function BillingPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Invoice History</CardTitle>
-                <CardDescription>
-                  Verified billing invoices synchronized from your payment provider
-                </CardDescription>
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                    <FileText className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <CardTitle>Invoice History</CardTitle>
+                    <CardDescription>
+                      Verified billing invoices synchronized from your payment provider
+                    </CardDescription>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 {data.invoices.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No invoices recorded for this workspace yet.
-                  </p>
+                  <EmptyState
+                    className="border-none bg-transparent py-8 shadow-none"
+                    icon={<FileText className="h-5 w-5" />}
+                    title="No invoices recorded for this workspace yet."
+                    description="Invoices will appear here once your payment provider has recorded a charge."
+                  />
                 ) : (
                   <Table>
                     <TableHeader>
@@ -370,7 +388,7 @@ export default function BillingPage() {
                                 href={inv.hostedInvoiceUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
+                                className="text-xs font-medium text-accent hover:underline"
                               >
                                 View
                               </a>

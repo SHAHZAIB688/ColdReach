@@ -1,6 +1,6 @@
 'use client';
 
-import { ListFilter, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ListFilter, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { LeadListItem } from '@coldreach/shared';
@@ -16,6 +16,9 @@ import {
   CardHeader,
   CardTitle,
   Dialog,
+  Dropdown,
+  DropdownItem,
+  DropdownSeparator,
   EmptyState,
   FormField,
   Input,
@@ -101,6 +104,7 @@ export default function LeadListsPage() {
         <PageHeader
           title="Lead Lists"
           description="Organize workspace prospects into reusable outreach segments."
+          icon={<ListFilter className="h-5 w-5" />}
           actions={
             canEdit && (
               <Button onClick={openCreate} disabled={!workspaceId}>
@@ -118,7 +122,7 @@ export default function LeadListsPage() {
             ))}
           </div>
         ) : isError ? (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-600 dark:text-red-400">
+          <div className="rounded-2xl border border-danger/30 bg-danger/10 p-6 text-sm text-danger">
             {error instanceof ApiError ? error.message : 'Unable to load lead lists.'}
           </div>
         ) : lists.length === 0 ? (
@@ -135,39 +139,58 @@ export default function LeadListsPage() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {lists.map((list) => (
-              <Card key={list.id}>
-                <CardHeader>
+              <Card
+                key={list.id}
+                className="flex flex-col justify-between transition-shadow duration-150 hover:shadow-pop"
+              >
+                <CardHeader className="mb-4">
                   <div className="flex items-start justify-between gap-2">
-                    <CardTitle>{list.name}</CardTitle>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grad-soft flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-accent shadow-sm">
+                        <ListFilter className="h-4 w-4" />
+                      </span>
+                      <CardTitle className="truncate">{list.name}</CardTitle>
+                    </div>
                     {canEdit && (
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(list)}
-                          aria-label={`Edit ${list.name}`}
-                          className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
+                      <Dropdown
+                        trigger={
+                          <button
+                            type="button"
+                            aria-label={`Actions for ${list.name}`}
+                            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent-soft hover:text-accent"
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </button>
+                        }
+                      >
+                        <DropdownItem onClick={() => openEdit(list)}>
+                          <Pencil className="h-4 w-4" />
+                          Edit list
+                        </DropdownItem>
+                        <DropdownSeparator />
+                        <DropdownItem
+                          danger
                           onClick={() => void deleteList.mutateAsync(list.id)}
-                          aria-label={`Delete ${list.name}`}
-                          className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-red-600"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                          <Trash2 className="h-4 w-4" />
+                          Delete list
+                        </DropdownItem>
+                      </Dropdown>
                     )}
                   </div>
                   <CardDescription>
                     {list.description || 'No description'}
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="flex items-center justify-between">
-                  <Badge variant="info">
-                    {list.leadCount.toLocaleString()} leads
-                  </Badge>
+                <CardContent className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="info">
+                      {list.leadCount.toLocaleString()} leads
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      Created {new Date(list.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
                   <Link
                     href="/leads"
                     className="text-xs font-medium text-foreground hover:underline"
@@ -188,11 +211,15 @@ export default function LeadListsPage() {
         >
           <div className="space-y-4">
             {formError && (
-              <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
+              <div className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
                 {formError}
               </div>
             )}
-            <FormField label="List name *" htmlFor="list-name">
+            <FormField
+              label="List name *"
+              htmlFor="list-name"
+              hint="Shown in lead filters and campaign targeting."
+            >
               <Input
                 id="list-name"
                 value={name}
@@ -200,7 +227,11 @@ export default function LeadListsPage() {
                 placeholder="Series A Founders"
               />
             </FormField>
-            <FormField label="Description" htmlFor="list-desc">
+            <FormField
+              label="Description"
+              htmlFor="list-desc"
+              hint="Optional context to help teammates understand this segment."
+            >
               <Textarea
                 id="list-desc"
                 rows={3}
@@ -209,7 +240,7 @@ export default function LeadListsPage() {
                 placeholder="Optional notes about this segment..."
               />
             </FormField>
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 border-t border-border pt-4">
               <Button variant="secondary" onClick={() => setDialogOpen(false)}>
                 Cancel
               </Button>

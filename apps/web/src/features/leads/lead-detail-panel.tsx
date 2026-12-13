@@ -1,6 +1,17 @@
 'use client';
 
-import { ExternalLink, Pencil, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
+import {
+  ExternalLink,
+  History,
+  ListFilter,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  SlidersHorizontal,
+  Tag,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { LeadItem, LeadListItem, LeadStatus } from '@coldreach/shared';
 
@@ -46,6 +57,7 @@ export function LeadDetailPanel({
 
   const fullName =
     [lead.firstName, lead.lastName].filter(Boolean).join(' ') || lead.email;
+  const initials = fullName.slice(0, 2).toUpperCase();
 
   const handleStatusChange = async (status: LeadStatus) => {
     await updateLead.mutateAsync({ leadId: lead.id, input: { status } });
@@ -87,13 +99,18 @@ export function LeadDetailPanel({
   );
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-border bg-surface shadow-2xl">
+    <aside className="fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-border bg-surface shadow-pop">
       <div className="flex items-start justify-between gap-3 border-b border-border px-6 py-4">
-        <div className="min-w-0">
-          <h2 className="truncate text-lg font-semibold text-foreground">
-            {fullName}
-          </h2>
-          <p className="truncate text-sm text-muted-foreground">{lead.email}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grad-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-semibold text-white">
+            {initials}
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-semibold tracking-tight text-foreground">
+              {fullName}
+            </h2>
+            <p className="truncate text-sm text-muted-foreground">{lead.email}</p>
+          </div>
         </div>
         <div className="flex items-center gap-1">
           {canEdit && (
@@ -113,7 +130,7 @@ export function LeadDetailPanel({
                 disabled={deleteLead.isPending}
                 aria-label="Delete lead"
               >
-                <Trash2 className="h-4 w-4 text-red-500" />
+                <Trash2 className="h-4 w-4 text-danger" />
               </Button>
             </>
           )}
@@ -121,7 +138,7 @@ export function LeadDetailPanel({
             type="button"
             onClick={onClose}
             aria-label="Close detail panel"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-accent-soft hover:text-accent"
           >
             <X className="h-4 w-4" />
           </button>
@@ -130,7 +147,7 @@ export function LeadDetailPanel({
 
       <div className="flex-1 space-y-6 overflow-y-auto p-6">
         <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
+          <div className="space-y-2 rounded-2xl border border-border bg-surface-muted/50 p-3">
             <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Status
             </span>
@@ -153,11 +170,11 @@ export function LeadDetailPanel({
               </div>
             )}
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2 rounded-2xl border border-border bg-surface-muted/50 p-3">
             <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Verification
             </span>
-            <div className="flex items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               <Badge
                 variant={
                   lead.verificationStatus === 'VALID'
@@ -188,7 +205,7 @@ export function LeadDetailPanel({
           </div>
         </div>
 
-        <div className="space-y-2.5 rounded-xl border border-border p-4 text-sm">
+        <div className="space-y-2.5 rounded-2xl border border-border bg-surface-muted/50 p-4 text-sm">
           <div className="flex justify-between gap-3">
             <span className="text-muted-foreground">Company</span>
             <span className="font-medium text-foreground">
@@ -220,7 +237,7 @@ export function LeadDetailPanel({
                 href={lead.linkedinUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline dark:text-blue-400"
+                className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
               >
                 Profile <ExternalLink className="h-3 w-3" />
               </a>
@@ -230,10 +247,15 @@ export function LeadDetailPanel({
           </div>
         </div>
 
-        <div className="space-y-2.5">
-          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Tags
-          </span>
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-accent">
+              <Tag className="h-3.5 w-3.5" />
+            </span>
+            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Tags
+            </span>
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {lead.tags.length === 0 ? (
               <span className="text-xs text-muted-foreground">No tags</span>
@@ -280,10 +302,15 @@ export function LeadDetailPanel({
           )}
         </div>
 
-        <div className="space-y-2.5">
-          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Lists
-          </span>
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-accent">
+              <ListFilter className="h-3.5 w-3.5" />
+            </span>
+            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Lists
+            </span>
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {lead.lists.length === 0 ? (
               <span className="text-xs text-muted-foreground">
@@ -338,11 +365,16 @@ export function LeadDetailPanel({
         </div>
 
         {verificationHistory.length > 0 && (
-          <div className="space-y-2">
-            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Verification History
-            </span>
-            <div className="space-y-2 rounded-xl border border-border p-3 text-xs">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <History className="h-3.5 w-3.5" />
+              </span>
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Verification History
+              </span>
+            </div>
+            <div className="space-y-2 rounded-2xl border border-border bg-surface-muted/50 p-3 text-xs">
               {verificationHistory.slice(0, 5).map((item) => (
                 <div
                   key={item.id}
@@ -366,11 +398,16 @@ export function LeadDetailPanel({
         )}
 
         {lead.customFields && Object.keys(lead.customFields).length > 0 && (
-          <div className="space-y-2">
-            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Custom Fields
-            </span>
-            <div className="space-y-1.5 rounded-xl border border-border p-3 text-xs">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+              </span>
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Custom Fields
+              </span>
+            </div>
+            <div className="space-y-1.5 rounded-2xl border border-border bg-surface-muted/50 p-3 text-xs">
               {Object.entries(lead.customFields).map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-2">
                   <span className="text-muted-foreground">{k}</span>

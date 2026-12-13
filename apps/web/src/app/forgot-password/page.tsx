@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
+import { AuthHeader, AuthShell } from '@/components/auth-shell';
 import { Button, Card, Input } from '@/components/ui-primitives';
 import { useForgotPassword } from '@/features/auth/use-auth';
 import { ApiError } from '@/lib/api-client';
@@ -44,29 +45,22 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-50 px-4 py-12">
-      <Card className="w-full max-w-md space-y-6">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
-            ColdReach
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
-            Reset your password
-          </h1>
-          <p className="text-sm text-neutral-600">
-            Enter your email address and we will send password reset instructions.
-          </p>
-        </div>
+    <AuthShell>
+      <Card className="space-y-6 shadow-pop">
+        <AuthHeader
+          title="Reset your password"
+          description="Enter your email address and we will send password reset instructions."
+        />
 
         {result ? (
-          <div className="space-y-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-800">
+          <div className="space-y-4 rounded-xl border border-border bg-surface-muted p-4 text-sm text-foreground">
             <p>{result.message}</p>
             {result.devToken && (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-neutral-600">
+                <p className="text-xs font-medium text-muted-foreground">
                   Local development reset token:
                 </p>
-                <code className="block break-all rounded bg-white p-2 text-xs">
+                <code className="block break-all rounded-lg border border-border bg-surface p-2 text-xs">
                   {result.devToken}
                 </code>
                 <Link
@@ -81,13 +75,13 @@ export default function ForgotPasswordPage() {
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             {serverError && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <div className="rounded-xl border border-danger/25 bg-danger/10 px-3.5 py-2.5 text-sm text-danger">
                 {serverError}
               </div>
             )}
 
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-neutral-700" htmlFor="email">
+              <label className="block text-sm font-medium text-foreground" htmlFor="email">
                 Email address
               </label>
               <Input
@@ -97,7 +91,7 @@ export default function ForgotPasswordPage() {
                 {...register('email')}
               />
               {errors.email && (
-                <p className="text-xs text-red-600">{errors.email.message}</p>
+                <p className="text-xs text-danger">{errors.email.message}</p>
               )}
             </div>
 
@@ -107,13 +101,16 @@ export default function ForgotPasswordPage() {
           </form>
         )}
 
-        <p className="text-center text-sm text-neutral-600">
+        <p className="text-center text-sm text-muted-foreground">
           Remembered your password?{' '}
-          <Link href="/login" className="font-medium text-neutral-900 underline">
+          <Link
+            href="/login"
+            className="font-medium text-accent transition-colors hover:text-accent-hover hover:underline"
+          >
             Back to sign in
           </Link>
         </p>
       </Card>
-    </main>
+    </AuthShell>
   );
 }

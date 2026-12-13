@@ -7,6 +7,7 @@ import { Suspense, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
+import { AuthHeader, AuthShell } from '@/components/auth-shell';
 import { Button, Card, Input } from '@/components/ui-primitives';
 import { useVerifyEmail } from '@/features/auth/use-auth';
 import { ApiError } from '@/lib/api-client';
@@ -46,21 +47,14 @@ function VerifyEmailForm() {
   };
 
   return (
-    <Card className="w-full max-w-md space-y-6">
-      <div className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
-          ColdReach
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
-          Verify your email
-        </h1>
-        <p className="text-sm text-neutral-600">
-          Confirm your email address using the verification token.
-        </p>
-      </div>
+    <Card className="space-y-6 shadow-pop">
+      <AuthHeader
+        title="Verify your email"
+        description="Confirm your email address using the verification token."
+      />
 
       {successMessage ? (
-        <div className="space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+        <div className="space-y-4 rounded-xl border border-success/25 bg-success/10 p-4 text-sm text-foreground">
           <p>{successMessage}</p>
           <Link href="/dashboard" className="inline-block">
             <Button>Continue to dashboard</Button>
@@ -69,18 +63,18 @@ function VerifyEmailForm() {
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {serverError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div className="rounded-xl border border-danger/25 bg-danger/10 px-3.5 py-2.5 text-sm text-danger">
               {serverError}
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-neutral-700" htmlFor="token">
+            <label className="block text-sm font-medium text-foreground" htmlFor="token">
               Verification token
             </label>
             <Input id="token" type="text" {...register('token')} />
             {errors.token && (
-              <p className="text-xs text-red-600">{errors.token.message}</p>
+              <p className="text-xs text-danger">{errors.token.message}</p>
             )}
           </div>
 
@@ -95,10 +89,10 @@ function VerifyEmailForm() {
 
 export default function VerifyEmailPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-50 px-4 py-12">
-      <Suspense fallback={<div className="text-sm text-neutral-600">Loading...</div>}>
+    <AuthShell>
+      <Suspense fallback={<div className="text-sm text-muted-foreground">Loading...</div>}>
         <VerifyEmailForm />
       </Suspense>
-    </main>
+    </AuthShell>
   );
 }

@@ -3,12 +3,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
+import { AuthHeader, AuthShell, PasswordInput } from '@/components/auth-shell';
 import { Button, Card, Input } from '@/components/ui-primitives';
-import { useRegister } from '@/features/auth/use-auth';
+import { useRegister, useSession } from '@/features/auth/use-auth';
 import { ApiError } from '@/lib/api-client';
 
 const registerFormSchema = z.object({
@@ -25,8 +26,14 @@ type RegisterFormValues = z.infer<typeof registerFormSchema>;
 export default function RegisterPage() {
   const router = useRouter();
   const registerMutation = useRegister();
+  const { data: session, isLoading } = useSession();
   const [serverError, setServerError] = useState<string | null>(null);
   const [devToken, setDevToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isLoading || !session || devToken || registerMutation.isSuccess) return;
+    router.replace(session.workspaces.length === 0 ? '/workspaces/new' : '/dashboard');
+  }, [isLoading, session, devToken, registerMutation.isSuccess, router]);
 
   const {
     register,
@@ -53,28 +60,21 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-50 px-4 py-12">
-      <Card className="w-full max-w-md space-y-6">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
-            ColdReach
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
-            Create your account
-          </h1>
-          <p className="text-sm text-neutral-600">
-            Register to create or join a ColdReach workspace.
-          </p>
-        </div>
+    <AuthShell>
+      <Card className="space-y-6 shadow-pop">
+        <AuthHeader
+          title="Create your account"
+          description="Register to create or join a ColdReach workspace."
+        />
 
         {devToken ? (
-          <div className="space-y-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <div className="space-y-4 rounded-xl border border-success/25 bg-success/10 p-4 text-sm text-foreground">
             <p className="font-medium">Account created!</p>
-            <p>
+            <p className="text-muted-foreground">
               In local development, use this verification token to verify your email, or
               continue directly to workspace setup:
             </p>
-            <code className="block break-all rounded bg-white p-2 text-xs text-neutral-800">
+            <code className="block break-all rounded-lg border border-border bg-surface-muted p-2 text-xs text-foreground">
               {devToken}
             </code>
             <div className="flex flex-wrap gap-2">
@@ -89,23 +89,23 @@ export default function RegisterPage() {
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             {serverError && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <div className="rounded-xl border border-danger/25 bg-danger/10 px-3.5 py-2.5 text-sm text-danger">
                 {serverError}
               </div>
             )}
 
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-neutral-700" htmlFor="name">
+              <label className="block text-sm font-medium text-foreground" htmlFor="name">
                 Full name
               </label>
               <Input id="name" type="text" placeholder="Alex Rivera" {...register('name')} />
               {errors.name && (
-                <p className="text-xs text-red-600">{errors.name.message}</p>
+                <p className="text-xs text-danger">{errors.name.message}</p>
               )}
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-neutral-700" htmlFor="email">
+              <label className="block text-sm font-medium text-foreground" htmlFor="email">
                 Work email
               </label>
               <Input
@@ -115,25 +115,24 @@ export default function RegisterPage() {
                 {...register('email')}
               />
               {errors.email && (
-                <p className="text-xs text-red-600">{errors.email.message}</p>
+                <p className="text-xs text-danger">{errors.email.message}</p>
               )}
             </div>
 
             <div className="space-y-1.5">
               <label
-                className="block text-sm font-medium text-neutral-700"
+                className="block text-sm font-medium text-foreground"
                 htmlFor="password"
               >
                 Password
               </label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
                 placeholder="Minimum 8 characters"
                 {...register('password')}
               />
               {errors.password && (
-                <p className="text-xs text-red-600">{errors.password.message}</p>
+                <p className="text-xs text-danger">{errors.password.message}</p>
               )}
             </div>
 
@@ -143,13 +142,16 @@ export default function RegisterPage() {
           </form>
         )}
 
-        <p className="text-center text-sm text-neutral-600">
+        <p className="text-center text-sm text-muted-foreground">
           Already have an account?{' '}
-          <Link href="/login" className="font-medium text-neutral-900 underline">
+          <Link
+            href="/login"
+            className="font-medium text-accent transition-colors hover:text-accent-hover hover:underline"
+          >
             Sign in
           </Link>
         </p>
       </Card>
-    </main>
+    </AuthShell>
   );
 }

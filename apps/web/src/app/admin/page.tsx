@@ -1,6 +1,14 @@
 'use client';
 
-import { ShieldAlert } from 'lucide-react';
+import {
+  BadgeCheck,
+  Building2,
+  Send,
+  ShieldAlert,
+  ShieldCheck,
+  Target,
+  Users,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { PlanId } from '@coldreach/shared';
 
@@ -15,6 +23,7 @@ import {
   CardTitle,
   EmptyState,
   Select,
+  StatCard,
   Table,
   TableBody,
   TableCell,
@@ -61,6 +70,7 @@ export default function AdminDashboardPage() {
         <PageHeader
           title="Platform Administration"
           description="Monitor platform usage, manage users, workspaces, subscriptions, and audit logs."
+          icon={<ShieldCheck className="h-5 w-5" />}
         />
 
         {!isPlatformAdmin ? (
@@ -73,50 +83,38 @@ export default function AdminDashboardPage() {
           <>
             {stats && !statsLoading && (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                <Card className="p-5">
-                  <p className="text-xs uppercase text-muted-foreground">Users</p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {stats.totalUsers}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Suspended: {stats.suspendedUsers}
-                  </p>
-                </Card>
-                <Card className="p-5">
-                  <p className="text-xs uppercase text-muted-foreground">
-                    Workspaces
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {stats.totalWorkspaces}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Suspended: {stats.suspendedWorkspaces}
-                  </p>
-                </Card>
-                <Card className="p-5">
-                  <p className="text-xs uppercase text-muted-foreground">
-                    Total Leads
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {stats.totalLeads.toLocaleString()}
-                  </p>
-                </Card>
-                <Card className="p-5">
-                  <p className="text-xs uppercase text-muted-foreground">
-                    Emails Sent (30d)
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {stats.emailsSent30d.toLocaleString()}
-                  </p>
-                </Card>
-                <Card className="p-5">
-                  <p className="text-xs uppercase text-muted-foreground">
-                    Verifications (30d)
-                  </p>
-                  <p className="mt-2 text-2xl font-semibold">
-                    {stats.verifications30d.toLocaleString()}
-                  </p>
-                </Card>
+                <StatCard
+                  label="Users"
+                  value={String(stats.totalUsers)}
+                  hint={`Suspended: ${stats.suspendedUsers}`}
+                  icon={<Users className="h-4 w-4" />}
+                  tone="indigo"
+                />
+                <StatCard
+                  label="Workspaces"
+                  value={String(stats.totalWorkspaces)}
+                  hint={`Suspended: ${stats.suspendedWorkspaces}`}
+                  icon={<Building2 className="h-4 w-4" />}
+                  tone="violet"
+                />
+                <StatCard
+                  label="Total Leads"
+                  value={stats.totalLeads.toLocaleString()}
+                  icon={<Target className="h-4 w-4" />}
+                  tone="cyan"
+                />
+                <StatCard
+                  label="Emails Sent (30d)"
+                  value={stats.emailsSent30d.toLocaleString()}
+                  icon={<Send className="h-4 w-4" />}
+                  tone="emerald"
+                />
+                <StatCard
+                  label="Verifications (30d)"
+                  value={stats.verifications30d.toLocaleString()}
+                  icon={<BadgeCheck className="h-4 w-4" />}
+                  tone="indigo"
+                />
               </div>
             )}
 
@@ -132,6 +130,12 @@ export default function AdminDashboardPage() {
               <TabsContent value="users">
                 {usersLoading ? (
                   <TableSkeleton rows={5} />
+                ) : users.length === 0 ? (
+                  <EmptyState
+                    icon={<Users className="h-5 w-5" />}
+                    title="No users found"
+                    description="Registered platform users will appear here."
+                  />
                 ) : (
                   <Table>
                     <TableHeader>
@@ -193,6 +197,12 @@ export default function AdminDashboardPage() {
               <TabsContent value="workspaces">
                 {workspacesLoading ? (
                   <TableSkeleton rows={5} />
+                ) : workspaces.length === 0 ? (
+                  <EmptyState
+                    icon={<Building2 className="h-5 w-5" />}
+                    title="No workspaces found"
+                    description="Workspaces created on the platform will appear here."
+                  />
                 ) : (
                   <Table>
                     <TableHeader>
@@ -265,6 +275,12 @@ export default function AdminDashboardPage() {
                   <CardContent>
                     {logsLoading ? (
                       <TableSkeleton rows={6} />
+                    ) : auditLogs.length === 0 ? (
+                      <EmptyState
+                        className="border-none bg-transparent py-8 shadow-none"
+                        title="No audit logs recorded"
+                        description="Administrative actions will be logged here as they occur."
+                      />
                     ) : (
                       <Table>
                         <TableHeader>

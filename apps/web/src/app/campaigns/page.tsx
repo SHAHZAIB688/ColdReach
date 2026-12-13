@@ -3,6 +3,7 @@
 import {
   Archive,
   Copy,
+  MoreHorizontal,
   Pause,
   Pencil,
   Play,
@@ -18,6 +19,9 @@ import { PageHeader } from '@/components/page-header';
 import {
   Badge,
   Button,
+  Dropdown,
+  DropdownItem,
+  DropdownSeparator,
   EmptyState,
   Table,
   TableBody,
@@ -105,6 +109,7 @@ export default function CampaignsPage() {
         <PageHeader
           title="Campaigns"
           description="Build multi-step email sequences, personalize messages, and control sending schedules."
+          icon={<Send className="h-5 w-5" />}
           actions={
             canEdit && (
               <Button
@@ -133,7 +138,7 @@ export default function CampaignsPage() {
         </Tabs>
 
         {actionError && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+          <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
             {actionError}
           </div>
         )}
@@ -141,7 +146,7 @@ export default function CampaignsPage() {
         {isLoading ? (
           <TableSkeleton rows={5} />
         ) : isError ? (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-600 dark:text-red-400">
+          <div className="rounded-2xl border border-danger/30 bg-danger/10 p-6 text-sm text-danger shadow-card">
             {error instanceof ApiError
               ? error.message
               : 'Unable to load campaigns.'}
@@ -159,6 +164,7 @@ export default function CampaignsPage() {
                     setWizardOpen(true);
                   }}
                 >
+                  <Plus className="h-4 w-4" />
                   Create campaign
                 </Button>
               ) : undefined
@@ -181,11 +187,21 @@ export default function CampaignsPage() {
               {filtered.map((campaign) => (
                 <TableRow key={campaign.id}>
                   <TableCell>
-                    <p className="font-medium text-foreground">{campaign.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {campaign.sendingWindowStart}:00–{campaign.sendingWindowEnd}:00{' '}
-                      {campaign.sendingTimezone}
-                    </p>
+                    <div className="flex items-center gap-3">
+                      <span className="grad-soft flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-accent shadow-sm">
+                        <Send className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">
+                          {campaign.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {campaign.sendingWindowStart}:00–
+                          {campaign.sendingWindowEnd}:00{' '}
+                          {campaign.sendingTimezone}
+                        </p>
+                      </div>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Badge variant={statusVariant[campaign.status]}>
@@ -193,86 +209,91 @@ export default function CampaignsPage() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <p className="text-xs font-medium">
+                    <p className="text-xs font-medium text-foreground">
                       {campaign.leadListName ?? 'No list'}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {campaign.emailAccountAddress ?? 'No inbox'}
                     </p>
                   </TableCell>
-                  <TableCell>{campaign.stepCount}</TableCell>
-                  <TableCell>{campaign.leadCount}</TableCell>
-                  <TableCell>
+                  <TableCell className="tabular-nums">
+                    {campaign.stepCount}
+                  </TableCell>
+                  <TableCell className="tabular-nums">
+                    {campaign.leadCount}
+                  </TableCell>
+                  <TableCell className="tabular-nums">
                     {campaign.sentCount} / {campaign.repliedCount}
                   </TableCell>
                   <TableCell className="text-right">
                     {canEdit && (
-                      <div className="inline-flex items-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Edit ${campaign.name}`}
-                          onClick={() => void handleEdit(campaign.id)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Duplicate ${campaign.name}`}
+                      <Dropdown
+                        align="right"
+                        className="inline-block"
+                        trigger={
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Actions for ${campaign.name}`}
+                          >
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        }
+                      >
+                        <DropdownItem onClick={() => void handleEdit(campaign.id)}>
+                          <Pencil className="h-4 w-4" />
+                          Edit
+                        </DropdownItem>
+                        <DropdownItem
                           onClick={() =>
                             void duplicateCampaign.mutateAsync(campaign.id)
                           }
                         >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
+                          <Copy className="h-4 w-4" />
+                          Duplicate
+                        </DropdownItem>
                         {campaign.status === 'ACTIVE' && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Pause ${campaign.name}`}
+                          <DropdownItem
                             onClick={() =>
                               void pauseCampaign.mutateAsync(campaign.id)
                             }
                           >
-                            <Pause className="h-3.5 w-3.5" />
-                          </Button>
+                            <Pause className="h-4 w-4" />
+                            Pause
+                          </DropdownItem>
                         )}
                         {campaign.status === 'PAUSED' && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Resume ${campaign.name}`}
+                          <DropdownItem
                             onClick={() =>
                               void resumeCampaign.mutateAsync(campaign.id)
                             }
                           >
-                            <Play className="h-3.5 w-3.5" />
-                          </Button>
+                            <Play className="h-4 w-4" />
+                            Resume
+                          </DropdownItem>
                         )}
                         {campaign.status !== 'ARCHIVED' && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Archive ${campaign.name}`}
+                          <DropdownItem
                             onClick={() =>
                               void archiveCampaign.mutateAsync(campaign.id)
                             }
                           >
-                            <Archive className="h-3.5 w-3.5" />
-                          </Button>
+                            <Archive className="h-4 w-4" />
+                            Archive
+                          </DropdownItem>
                         )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Delete ${campaign.name}`}
+                        <DropdownSeparator />
+                        <DropdownItem
+                          danger
                           onClick={() =>
                             void deleteCampaign.mutateAsync(campaign.id)
                           }
                         >
-                          <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                        </Button>
-                      </div>
+                          <Trash2 className="h-4 w-4" />
+                          Delete
+                        </DropdownItem>
+                      </Dropdown>
                     )}
                   </TableCell>
                 </TableRow>

@@ -3,13 +3,16 @@
 import {
   ArrowUpDown,
   Download,
+  ListChecks,
+  Loader2,
   Plus,
-  Search,
   ShieldCheck,
+  SlidersHorizontal,
   Upload,
   Users,
 } from 'lucide-react';
-import { useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import type {
   LeadItem,
   LeadSortField,
@@ -24,7 +27,8 @@ import {
   Badge,
   Button,
   EmptyState,
-  Input,
+  Pagination,
+  SearchInput,
   Select,
   Table,
   TableBody,
@@ -61,14 +65,16 @@ const verificationVariant: Record<
   'default' | 'info' | 'success' | 'danger' | 'warning'
 > = {
   UNVERIFIED: 'default',
-  PENDING: 'info',
+  PENDING: 'default',
   VALID: 'success',
   INVALID: 'danger',
   RISKY: 'warning',
-  UNKNOWN: 'default',
+  UNKNOWN: 'warning',
 };
 
-export default function LeadsPage() {
+function LeadsPageContent() {
+  const searchParams = useSearchParams();
+  const queryFromUrl = searchParams.get('q') ?? '';
   const { data: session } = useSession();
   const activeWorkspace = session?.workspaces.find(
     (w) => w.id === session.activeWorkspaceId,
@@ -80,7 +86,7 @@ export default function LeadsPage() {
     activeWorkspace?.role === 'MEMBER';
 
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(queryFromUrl);
   const [status, setStatus] = useState<LeadStatus | ''>('');
   const [verificationStatus, setVerificationStatus] = useState<
     LeadVerificationStatus | ''
@@ -118,6 +124,12 @@ export default function LeadsPage() {
   const addLeadsToList = useAddLeadsToList(workspaceId);
   const bulkVerify = useBulkVerifyLeads(workspaceId);
   const [verifyFeedback, setVerifyFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!queryFromUrl) return;
+    setSearch(queryFromUrl);
+    setPage(1);
+  }, [queryFromUrl]);
 
   const leads = leadsPage?.data ?? [];
   const meta = leadsPage?.meta;
@@ -167,6 +179,7 @@ export default function LeadsPage() {
         <PageHeader
           title="Leads"
           description="Manage workspace prospects, tags, verification status, and CSV imports."
+          icon={<Users className="h-5 w-5" />}
           actions={
             <>
               <Button
@@ -204,92 +217,100 @@ export default function LeadsPage() {
         />
 
         {/* Filter Toolbar */}
-        <div className="grid gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="relative lg:col-span-2">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={search}
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-card">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="flex items-center gap-2.5 lg:col-span-2">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                <SlidersHorizontal className="h-4 w-4" />
+              </span>
+              <SearchInput
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search name, email, company..."
+                aria-label="Search leads"
+                className="flex-1"
+              />
+            </div>
+
+            <Select
+              value={status}
               onChange={(e) => {
-                setSearch(e.target.value);
+                setStatus(e.target.value as LeadStatus | '');
                 setPage(1);
               }}
-              placeholder="Search name, email, company..."
-              className="pl-9"
-            />
-          </div>
-
-          <Select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value as LeadStatus | '');
-              setPage(1);
-            }}
-          >
-            <option value="">All statuses</option>
-            <option value="NEW">New</option>
-            <option value="CONTACTED">Contacted</option>
-            <option value="REPLIED">Replied</option>
-            <option value="BOUNCED">Bounced</option>
-            <option value="UNSUBSCRIBED">Unsubscribed</option>
-          </Select>
-
-          <Select
-            value={verificationStatus}
-            onChange={(e) => {
-              setVerificationStatus(e.target.value as LeadVerificationStatus | '');
-              setPage(1);
-            }}
-          >
-            <option value="">All verification</option>
-            <option value="UNVERIFIED">Unverified</option>
-            <option value="PENDING">Pending</option>
-            <option value="VALID">Valid</option>
-            <option value="RISKY">Risky</option>
-            <option value="INVALID">Invalid</option>
-            <option value="UNKNOWN">Unknown</option>
-          </Select>
-
-          <Select
-            value={listId}
-            onChange={(e) => {
-              setListId(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All lists</option>
-            {lists.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </Select>
-
-          <div className="flex gap-2">
-            <Select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as LeadSortField)}
             >
-              <option value="createdAt">Newest</option>
-              <option value="email">Email</option>
-              <option value="companyName">Company</option>
-              <option value="status">Status</option>
+              <option value="">All statuses</option>
+              <option value="NEW">New</option>
+              <option value="CONTACTED">Contacted</option>
+              <option value="REPLIED">Replied</option>
+              <option value="BOUNCED">Bounced</option>
+              <option value="UNSUBSCRIBED">Unsubscribed</option>
             </Select>
-            <Button
-              variant="secondary"
-              size="md"
-              aria-label="Toggle sort order"
-              onClick={() =>
-                setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-              }
+
+            <Select
+              value={verificationStatus}
+              onChange={(e) => {
+                setVerificationStatus(e.target.value as LeadVerificationStatus | '');
+                setPage(1);
+              }}
             >
-              <ArrowUpDown className="h-4 w-4" />
-            </Button>
+              <option value="">All verification</option>
+              <option value="UNVERIFIED">Unverified</option>
+              <option value="PENDING">Pending</option>
+              <option value="VALID">Valid</option>
+              <option value="RISKY">Risky</option>
+              <option value="INVALID">Invalid</option>
+              <option value="UNKNOWN">Unknown</option>
+            </Select>
+
+            <Select
+              value={listId}
+              onChange={(e) => {
+                setListId(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All lists</option>
+              {lists.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </Select>
+
+            <div className="flex gap-2">
+              <Select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as LeadSortField)}
+              >
+                <option value="createdAt">Newest</option>
+                <option value="email">Email</option>
+                <option value="companyName">Company</option>
+                <option value="status">Status</option>
+              </Select>
+              <Button
+                variant="secondary"
+                size="md"
+                aria-label="Toggle sort order"
+                onClick={() =>
+                  setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'))
+                }
+              >
+                <ArrowUpDown className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
 
         {verificationUsage && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface-muted px-4 py-3 text-xs shadow-card">
             <div className="flex flex-wrap items-center gap-3">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-accent">
+                <ShieldCheck className="h-4 w-4" />
+              </span>
               <span className="font-medium text-foreground">
                 Verified (30d): {verificationUsage.totalVerifiedLast30Days}
               </span>
@@ -313,15 +334,18 @@ export default function LeadsPage() {
         )}
 
         {verifyFeedback && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-300">
+          <div className="rounded-xl border border-success/30 bg-success/10 px-4 py-2.5 text-sm text-success">
             {verifyFeedback}
           </div>
         )}
 
         {/* Bulk List Assignment & Verification Bar */}
         {canEdit && selectedIds.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/50 px-4 py-2.5 text-sm">
-            <span className="font-medium">
+          <div className="sticky top-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/20 bg-accent-soft px-4 py-2.5 text-sm shadow-card">
+            <span className="flex items-center gap-2 font-medium text-accent">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface text-accent shadow-sm">
+                <ListChecks className="h-4 w-4" />
+              </span>
               {selectedIds.length} lead(s) selected
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -373,7 +397,7 @@ export default function LeadsPage() {
         {isLoading ? (
           <TableSkeleton rows={6} />
         ) : isError ? (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-600 dark:text-red-400">
+          <div className="rounded-2xl border border-danger/30 bg-danger/10 p-6 text-sm text-danger">
             {error instanceof ApiError ? error.message : 'Unable to load leads.'}
           </div>
         ) : leads.length === 0 ? (
@@ -460,16 +484,22 @@ export default function LeadsPage() {
                         />
                       </TableCell>
                       <TableCell>
-                        <p className="font-medium text-foreground">{fullName}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {lead.email}
-                        </p>
+                        <div className="max-w-[240px]">
+                          <p className="truncate font-medium text-foreground">
+                            {fullName}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {lead.email}
+                          </p>
+                        </div>
                       </TableCell>
                       <TableCell>
-                        <p>{lead.companyName ?? '—'}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {lead.jobTitle ?? ''}
-                        </p>
+                        <div className="max-w-[200px]">
+                          <p className="truncate">{lead.companyName ?? '—'}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {lead.jobTitle ?? ''}
+                          </p>
+                        </div>
                       </TableCell>
                       <TableCell>
                         <Badge variant={statusVariant[lead.status]}>
@@ -506,29 +536,13 @@ export default function LeadsPage() {
             </Table>
 
             {meta && (
-              <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>
-                  Page {meta.page} of {meta.totalPages} ({meta.totalItems} leads)
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={page >= meta.totalPages}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
+              <Pagination
+                page={meta.page}
+                totalPages={meta.totalPages}
+                totalItems={meta.totalItems}
+                itemLabel="leads"
+                onPageChange={setPage}
+              />
             )}
           </>
         )}
@@ -561,5 +575,24 @@ export default function LeadsPage() {
         lists={lists}
       />
     </AppShell>
+  );
+}
+
+export default function LeadsPage() {
+  return (
+    <Suspense
+      fallback={
+        <AppShell>
+          <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-6 text-sm text-muted-foreground shadow-card">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <Loader2 className="h-4 w-4 animate-spin" />
+            </span>
+            Loading leads...
+          </div>
+        </AppShell>
+      }
+    >
+      <LeadsPageContent />
+    </Suspense>
   );
 }

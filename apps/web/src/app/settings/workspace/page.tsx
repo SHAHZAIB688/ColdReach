@@ -1,6 +1,15 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  Building2,
+  Mail,
+  Send,
+  UserCog,
+  UserPlus,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -8,7 +17,20 @@ import type { WorkspaceRole } from '@coldreach/shared';
 import { z } from 'zod';
 
 import { AppShell } from '@/components/app-shell';
-import { Badge, Button, Card, Input } from '@/components/ui-primitives';
+import { PageHeader } from '@/components/page-header';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  FormField,
+  Input,
+  Select,
+} from '@/components/ui';
 import { useSession } from '@/features/auth/use-auth';
 import {
   useInviteMember,
@@ -21,6 +43,7 @@ import {
   useWorkspaceMembers,
 } from '@/features/workspaces/use-workspaces';
 import { ApiError } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 
 const workspaceSettingsSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters.').max(80),
@@ -40,6 +63,41 @@ const inviteFormSchema = z.object({
 
 type WorkspaceSettingsValues = z.infer<typeof workspaceSettingsSchema>;
 type InviteFormValues = z.infer<typeof inviteFormSchema>;
+
+function SettingsSectionNav({ active }: { active: 'account' | 'workspace' }) {
+  const items = [
+    { label: 'Overview', href: '/settings', icon: UserCog, key: 'overview' },
+    { label: 'Account', href: '/settings/account', icon: UserRound, key: 'account' },
+    { label: 'Workspace', href: '/settings/workspace', icon: Building2, key: 'workspace' },
+  ];
+  return (
+    <nav
+      aria-label="Settings sections"
+      className="flex gap-1.5 overflow-x-auto rounded-2xl border border-border bg-surface p-2 shadow-card lg:sticky lg:top-24 lg:flex-col lg:gap-1 lg:overflow-visible lg:self-start"
+    >
+      {items.map((item) => {
+        const Icon = item.icon;
+        const isActive = item.key === active;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={isActive ? 'page' : undefined}
+            className={cn(
+              'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors',
+              isActive
+                ? 'bg-accent-soft text-accent'
+                : 'text-muted-foreground hover:bg-accent-soft/60 hover:text-accent',
+            )}
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 export default function WorkspaceSettingsPage() {
   const { data: session } = useSession();
@@ -139,230 +197,316 @@ export default function WorkspaceSettingsPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
-              Workspace Settings
-            </h1>
-            <p className="text-sm text-neutral-600">
-              Manage workspace details, team members, and invitations.
-            </p>
-          </div>
-          <Link href="/workspaces/new">
-            <Button variant="secondary">Create another workspace</Button>
-          </Link>
-        </div>
+        <PageHeader
+          title="Workspace Settings"
+          description="Manage workspace details, team members, and invitations."
+          icon={<Building2 className="h-5 w-5" />}
+          actions={
+            <Link href="/workspaces/new">
+              <Button variant="secondary">Create another workspace</Button>
+            </Link>
+          }
+        />
 
         {!activeWorkspace ? (
-          <Card className="space-y-3">
-            <p className="text-sm text-neutral-600">
-              Select or create a workspace to manage its settings.
-            </p>
-            <Link href="/workspaces/new" className="inline-block">
-              <Button>Create workspace</Button>
-            </Link>
-          </Card>
+          <EmptyState
+            title="Select or create a workspace to manage its settings."
+            description="Workspaces group your team, data, and outreach configuration."
+            action={
+              <Link href="/workspaces/new">
+                <Button>Create workspace</Button>
+              </Link>
+            }
+          />
         ) : (
-          <>
-            <Card className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-neutral-900">General</h2>
-                <Badge>{activeWorkspace.role}</Badge>
-              </div>
+          <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+            <SettingsSectionNav active="workspace" />
 
-              <form
-                onSubmit={settingsForm.handleSubmit(onSaveSettings)}
-                className="grid gap-4 sm:grid-cols-2"
-              >
-                <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-neutral-700" htmlFor="ws-name">
-                    Workspace name
-                  </label>
-                  <Input
-                    id="ws-name"
-                    disabled={!canManage}
-                    {...settingsForm.register('name')}
-                  />
-                  {settingsForm.formState.errors.name && (
-                    <p className="text-xs text-red-600">
-                      {settingsForm.formState.errors.name.message}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-neutral-700" htmlFor="ws-slug">
-                    Workspace slug
-                  </label>
-                  <Input
-                    id="ws-slug"
-                    disabled={!canManage}
-                    {...settingsForm.register('slug')}
-                  />
-                  {settingsForm.formState.errors.slug && (
-                    <p className="text-xs text-red-600">
-                      {settingsForm.formState.errors.slug.message}
-                    </p>
-                  )}
-                </div>
-
-                {settingsError && (
-                  <p className="text-sm text-red-600 sm:col-span-2">{settingsError}</p>
-                )}
-                {settingsFeedback && (
-                  <p className="text-sm text-emerald-700 sm:col-span-2">
-                    {settingsFeedback}
-                  </p>
-                )}
-
-                {canManage && (
-                  <div className="sm:col-span-2">
-                    <Button
-                      type="submit"
-                      disabled={settingsForm.formState.isSubmitting}
-                    >
-                      Save settings
-                    </Button>
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                        <Building2 className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <CardTitle>General</CardTitle>
+                        <CardDescription>
+                          Workspace name and URL slug.
+                        </CardDescription>
+                      </div>
+                    </div>
+                    <Badge>{activeWorkspace.role}</Badge>
                   </div>
-                )}
-              </form>
-            </Card>
+                </CardHeader>
+                <CardContent>
+                  <form
+                    onSubmit={settingsForm.handleSubmit(onSaveSettings)}
+                    className="space-y-5"
+                  >
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <FormField
+                        label="Workspace name"
+                        htmlFor="ws-name"
+                        error={settingsForm.formState.errors.name?.message}
+                      >
+                        <Input
+                          id="ws-name"
+                          disabled={!canManage}
+                          {...settingsForm.register('name')}
+                        />
+                      </FormField>
 
-            {canManage && (
-              <Card className="space-y-4">
-                <h2 className="text-lg font-semibold text-neutral-900">
-                  Invite team member
-                </h2>
-                <form
-                  onSubmit={inviteForm.handleSubmit(onInvite)}
-                  className="flex flex-wrap items-start gap-3"
-                >
-                  <div className="min-w-[240px] flex-1 space-y-1">
-                    <Input
-                      type="email"
-                      placeholder="colleague@company.com"
-                      {...inviteForm.register('email')}
-                    />
-                    {inviteForm.formState.errors.email && (
-                      <p className="text-xs text-red-600">
-                        {inviteForm.formState.errors.email.message}
+                      <FormField
+                        label="Workspace slug"
+                        htmlFor="ws-slug"
+                        error={settingsForm.formState.errors.slug?.message}
+                        hint="Lowercase letters, numbers, and hyphens."
+                      >
+                        <Input
+                          id="ws-slug"
+                          disabled={!canManage}
+                          {...settingsForm.register('slug')}
+                        />
+                      </FormField>
+                    </div>
+
+                    {settingsError && (
+                      <p className="rounded-xl border border-red-500/25 bg-red-500/5 px-3 py-2 text-sm text-danger">
+                        {settingsError}
                       </p>
                     )}
-                  </div>
-                  <select
-                    className="rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm"
-                    {...inviteForm.register('role')}
-                  >
-                    <option value="MEMBER">Member</option>
-                    <option value="ADMIN">Admin</option>
-                    <option value="VIEWER">Viewer</option>
-                  </select>
-                  <Button type="submit" disabled={inviteForm.formState.isSubmitting}>
-                    Send invite
-                  </Button>
-                </form>
+                    {settingsFeedback && (
+                      <p className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-sm text-emerald-700">
+                        {settingsFeedback}
+                      </p>
+                    )}
 
-                {inviteError && <p className="text-sm text-red-600">{inviteError}</p>}
-                {inviteFeedback && (
-                  <p className="break-all text-sm text-emerald-700">{inviteFeedback}</p>
-                )}
-
-                {invitations && invitations.length > 0 && (
-                  <div className="space-y-2 pt-2">
-                    <h3 className="text-sm font-semibold text-neutral-700">
-                      Workspace invitations
-                    </h3>
-                    <div className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
-                      {invitations.map((inv) => (
-                        <div
-                          key={inv.id}
-                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                    {canManage && (
+                      <div className="flex justify-end">
+                        <Button
+                          type="submit"
+                          disabled={settingsForm.formState.isSubmitting}
                         >
-                          <div>
-                            <p className="font-medium text-neutral-900">{inv.email}</p>
-                            <p className="text-xs text-neutral-500">
-                              Role: {inv.role} · Status: {inv.status}
-                            </p>
-                          </div>
-                          {inv.status === 'PENDING' && (
-                            <Button
-                              variant="secondary"
-                              onClick={() => void revokeInvitation.mutateAsync(inv.id)}
-                              disabled={revokeInvitation.isPending}
+                          Save settings
+                        </Button>
+                      </div>
+                    )}
+                  </form>
+                </CardContent>
+              </Card>
+
+              {canManage && (
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                        <UserPlus className="h-5 w-5" />
+                      </span>
+                      <div>
+                        <CardTitle>Invite team member</CardTitle>
+                        <CardDescription>
+                          Send an email invitation to join this workspace.
+                        </CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <form
+                      onSubmit={inviteForm.handleSubmit(onInvite)}
+                      className="flex flex-wrap items-start gap-3"
+                    >
+                      <div className="min-w-[220px] flex-1">
+                        <FormField
+                          label="Email address"
+                          htmlFor="invite-email"
+                          error={inviteForm.formState.errors.email?.message}
+                        >
+                          <Input
+                            id="invite-email"
+                            type="email"
+                            placeholder="colleague@company.com"
+                            {...inviteForm.register('email')}
+                          />
+                        </FormField>
+                      </div>
+                      <div className="w-40">
+                        <FormField label="Role" htmlFor="invite-role">
+                          <Select id="invite-role" {...inviteForm.register('role')}>
+                            <option value="MEMBER">Member</option>
+                            <option value="ADMIN">Admin</option>
+                            <option value="VIEWER">Viewer</option>
+                          </Select>
+                        </FormField>
+                      </div>
+                      <div className="flex flex-col justify-end">
+                        <span
+                          aria-hidden="true"
+                          className="hidden h-[22px] sm:block"
+                        />
+                        <Button
+                          type="submit"
+                          disabled={inviteForm.formState.isSubmitting}
+                        >
+                          <Send className="h-4 w-4" />
+                          Send invite
+                        </Button>
+                      </div>
+                    </form>
+
+                    {inviteError && (
+                      <p className="mt-4 rounded-xl border border-red-500/25 bg-red-500/5 px-3 py-2 text-sm text-danger">
+                        {inviteError}
+                      </p>
+                    )}
+                    {inviteFeedback && (
+                      <p className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-sm break-all text-emerald-700">
+                        {inviteFeedback}
+                      </p>
+                    )}
+
+                    {invitations && invitations.length > 0 && (
+                      <div className="mt-4 space-y-2 border-t border-border pt-4">
+                        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                          <Mail className="h-4 w-4 text-muted-foreground" />
+                          Workspace invitations
+                        </h3>
+                        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                          {invitations.map((inv) => (
+                            <div
+                              key={inv.id}
+                              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
                             >
-                              Revoke
-                            </Button>
-                          )}
+                              <div className="min-w-0">
+                                <p className="truncate font-medium text-foreground">
+                                  {inv.email}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  Role: {inv.role} · Status: {inv.status}
+                                </p>
+                              </div>
+                              {inv.status === 'PENDING' && (
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => void revokeInvitation.mutateAsync(inv.id)}
+                                  disabled={revokeInvitation.isPending}
+                                >
+                                  Revoke
+                                </Button>
+                              )}
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              <Card>
+                <CardHeader>
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                      <Users className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <CardTitle>Members</CardTitle>
+                      <CardDescription>
+                        People with access to this workspace.
+                      </CardDescription>
                     </div>
                   </div>
-                )}
-              </Card>
-            )}
+                </CardHeader>
+                <CardContent>
+                  {memberError && (
+                    <p className="rounded-xl border border-red-500/25 bg-red-500/5 px-3 py-2 text-sm text-danger">
+                      {memberError}
+                    </p>
+                  )}
 
-            <Card className="space-y-4">
-              <h2 className="text-lg font-semibold text-neutral-900">Members</h2>
-              {memberError && <p className="text-sm text-red-600">{memberError}</p>}
-              <div className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
-                {(members ?? []).map((member) => {
-                  const isSelf = member.userId === session?.user.id;
-                  const canRemove =
-                    isSelf ||
-                    isOwner ||
-                    (activeWorkspace.role === 'ADMIN' &&
-                      member.role !== 'OWNER' &&
-                      member.role !== 'ADMIN');
+                  {!members || members.length === 0 ? (
+                    <EmptyState
+                      className="border-none bg-transparent py-8 shadow-none"
+                      icon={<Users className="h-5 w-5" />}
+                      title="No members yet"
+                      description="Invite teammates to collaborate in this workspace."
+                    />
+                  ) : (
+                    <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                      {members.map((member) => {
+                        const isSelf = member.userId === session?.user.id;
+                        const canRemove =
+                          isSelf ||
+                          isOwner ||
+                          (activeWorkspace.role === 'ADMIN' &&
+                            member.role !== 'OWNER' &&
+                            member.role !== 'ADMIN');
+                        const initials = (member.name || member.email)
+                          .slice(0, 2)
+                          .toUpperCase();
 
-                  return (
-                    <div
-                      key={member.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
-                    >
-                      <div>
-                        <p className="font-medium text-neutral-900">
-                          {member.name || member.email}{' '}
-                          {isSelf && <Badge>You</Badge>}
-                        </p>
-                        <p className="text-xs text-neutral-500">{member.email}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {isOwner ? (
-                          <select
-                            aria-label={`Role for ${member.email}`}
-                            value={member.role}
-                            onChange={(e) =>
-                              void handleRoleChange(
-                                member.id,
-                                e.target.value as WorkspaceRole,
-                              )
-                            }
-                            className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium"
+                        return (
+                          <div
+                            key={member.id}
+                            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
                           >
-                            <option value="OWNER">Owner</option>
-                            <option value="ADMIN">Admin</option>
-                            <option value="MEMBER">Member</option>
-                            <option value="VIEWER">Viewer</option>
-                          </select>
-                        ) : (
-                          <Badge>{member.role}</Badge>
-                        )}
-                        {canRemove && (
-                          <Button
-                            variant="danger"
-                            onClick={() => void handleRemoveMember(member.id)}
-                            disabled={removeMember.isPending}
-                          >
-                            {isSelf ? 'Leave' : 'Remove'}
-                          </Button>
-                        )}
-                      </div>
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
+                                {initials}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="flex items-center gap-2 font-medium text-foreground">
+                                  <span className="truncate">
+                                    {member.name || member.email}
+                                  </span>
+                                  {isSelf && <Badge>You</Badge>}
+                                </p>
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {member.email}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {isOwner ? (
+                                <Select
+                                  aria-label={`Role for ${member.email}`}
+                                  value={member.role}
+                                  onChange={(e) =>
+                                    void handleRoleChange(
+                                      member.id,
+                                      e.target.value as WorkspaceRole,
+                                    )
+                                  }
+                                  className="h-8 w-auto rounded-lg px-2.5 py-1 text-xs font-medium"
+                                >
+                                  <option value="OWNER">Owner</option>
+                                  <option value="ADMIN">Admin</option>
+                                  <option value="MEMBER">Member</option>
+                                  <option value="VIEWER">Viewer</option>
+                                </Select>
+                              ) : (
+                                <Badge>{member.role}</Badge>
+                              )}
+                              {canRemove && (
+                                <Button
+                                  variant="danger"
+                                  onClick={() => void handleRemoveMember(member.id)}
+                                  disabled={removeMember.isPending}
+                                >
+                                  {isSelf ? 'Leave' : 'Remove'}
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
-              </div>
-            </Card>
-          </>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
         )}
       </div>
     </AppShell>

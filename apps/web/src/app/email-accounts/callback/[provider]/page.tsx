@@ -1,5 +1,6 @@
 'use client';
 
+import { Loader2, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -61,13 +62,24 @@ function OAuthCallbackHandler() {
   }, [workspaceId, params.provider, searchParams, completeOAuth, router]);
 
   return (
-    <Card className="mx-auto max-w-md space-y-4">
+    <Card className="motion-pop mx-auto flex max-w-md flex-col items-center gap-4 text-center">
+      <span
+        className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
+          error ? 'bg-danger/10 text-danger' : 'grad-soft text-accent'
+        }`}
+      >
+        {error ? (
+          <TriangleAlert className="h-6 w-6" />
+        ) : (
+          <Loader2 className="h-6 w-6 animate-spin" />
+        )}
+      </span>
       <h1 className="text-lg font-semibold text-foreground">
         Completing Email Connection
       </h1>
       {error ? (
         <div className="space-y-4">
-          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          <p className="text-sm text-danger">{error}</p>
           <Link href="/email-accounts" className="inline-block">
             <Button variant="secondary">Back to Email Accounts</Button>
           </Link>
@@ -86,7 +98,8 @@ export default function EmailOAuthCallbackPage() {
     <AppShell>
       <Suspense
         fallback={
-          <div className="text-sm text-muted-foreground">
+          <div className="mx-auto flex max-w-md items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" />
             Processing OAuth callback...
           </div>
         }

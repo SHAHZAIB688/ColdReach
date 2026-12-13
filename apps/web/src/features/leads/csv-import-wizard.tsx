@@ -1,6 +1,6 @@
 'use client';
 
-import { Upload } from 'lucide-react';
+import { Check, Upload } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
 import type {
   CsvImportPreviewResponse,
@@ -40,6 +40,8 @@ const MAPPING_OPTIONS: Array<{ value: LeadColumnMappingTarget; label: string }> 
   { value: 'custom', label: 'Custom Field' },
   { value: 'ignore', label: 'Ignore Column' },
 ];
+
+const STEP_LABELS = ['Upload file', 'Map columns', 'Review results'];
 
 export function CsvImportWizard({
   open,
@@ -109,6 +111,8 @@ export function CsvImportWizard({
     }
   };
 
+  const step = summary ? 3 : preview ? 2 : 1;
+
   return (
     <Dialog
       open={open}
@@ -118,8 +122,42 @@ export function CsvImportWizard({
       className="max-h-[90vh] max-w-3xl overflow-y-auto"
     >
       <div className="space-y-5">
+        {/* Stepper */}
+        <ol className="flex flex-wrap items-center gap-3">
+          {STEP_LABELS.map((label, idx) => {
+            const index = idx + 1;
+            const state =
+              step > index ? 'done' : step === index ? 'active' : 'upcoming';
+            return (
+              <li key={label} className="flex items-center gap-2">
+                <span
+                  className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold ${
+                    state === 'active'
+                      ? 'grad-primary text-white shadow-sm'
+                      : state === 'done'
+                        ? 'bg-success/15 text-success'
+                        : 'bg-surface-muted text-muted-foreground'
+                  }`}
+                >
+                  {state === 'done' ? <Check className="h-3.5 w-3.5" /> : index}
+                </span>
+                <span
+                  className={`text-xs font-medium ${
+                    state === 'upcoming' ? 'text-muted-foreground' : 'text-foreground'
+                  }`}
+                >
+                  {label}
+                </span>
+                {idx < STEP_LABELS.length - 1 && (
+                  <span className="mx-1 h-px w-8 bg-border" />
+                )}
+              </li>
+            );
+          })}
+        </ol>
+
         {error && (
-          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
+          <div className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
             {error}
           </div>
         )}
@@ -127,31 +165,25 @@ export function CsvImportWizard({
         {summary ? (
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-4">
-              <div className="rounded-lg border border-border p-3">
+              <div className="rounded-2xl border border-border bg-surface-muted/50 p-3">
                 <p className="text-xs text-muted-foreground">Total Rows</p>
                 <p className="mt-1 text-xl font-semibold">{summary.totalRows}</p>
               </div>
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3">
-                <p className="text-xs text-emerald-700 dark:text-emerald-400">
-                  Imported
-                </p>
-                <p className="mt-1 text-xl font-semibold text-emerald-700 dark:text-emerald-300">
+              <div className="rounded-2xl border border-success/30 bg-success/10 p-3">
+                <p className="text-xs text-success">Imported</p>
+                <p className="mt-1 text-xl font-semibold text-success">
                   {summary.importedCount}
                 </p>
               </div>
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
-                <p className="text-xs text-amber-700 dark:text-amber-400">
-                  Duplicates Skipped
-                </p>
-                <p className="mt-1 text-xl font-semibold text-amber-700 dark:text-amber-300">
+              <div className="rounded-2xl border border-warning/30 bg-warning/10 p-3">
+                <p className="text-xs text-warning">Duplicates Skipped</p>
+                <p className="mt-1 text-xl font-semibold text-warning">
                   {summary.duplicateInFileCount + summary.duplicateInWorkspaceCount}
                 </p>
               </div>
-              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
-                <p className="text-xs text-red-700 dark:text-red-400">
-                  Invalid Rows
-                </p>
-                <p className="mt-1 text-xl font-semibold text-red-700 dark:text-red-300">
+              <div className="rounded-2xl border border-danger/30 bg-danger/10 p-3">
+                <p className="text-xs text-danger">Invalid Rows</p>
+                <p className="mt-1 text-xl font-semibold text-danger">
                   {summary.invalidCount}
                 </p>
               </div>
@@ -162,7 +194,7 @@ export function CsvImportWizard({
                 <p className="text-sm font-medium text-foreground">
                   Row validation errors (showing up to 100)
                 </p>
-                <div className="max-h-48 overflow-y-auto rounded-lg border border-border p-3 text-xs">
+                <div className="max-h-48 overflow-y-auto rounded-xl border border-border bg-surface-muted/50 p-3 text-xs">
                   {summary.errors.map((item, idx) => (
                     <div
                       key={`${item.rowNumber}-${idx}`}
@@ -172,16 +204,14 @@ export function CsvImportWizard({
                         Row {item.rowNumber}
                         {item.email ? ` (${item.email})` : ''}
                       </span>
-                      <span className="text-red-600 dark:text-red-400">
-                        {item.reason}
-                      </span>
+                      <span className="text-danger">{item.reason}</span>
                     </div>
                   ))}
                 </div>
               </div>
             )}
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 border-t border-border pt-4">
               <Button variant="secondary" onClick={reset}>
                 Import another file
               </Button>
@@ -190,8 +220,10 @@ export function CsvImportWizard({
           </div>
         ) : !preview ? (
           <div className="space-y-4">
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-muted/30 px-6 py-10 text-center hover:bg-muted/50">
-              <Upload className="mb-2 h-6 w-6 text-muted-foreground" />
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-muted/30 px-6 py-10 text-center transition-colors hover:border-accent/40 hover:bg-muted/50">
+              <span className="grad-soft mb-3 flex h-12 w-12 items-center justify-center rounded-2xl text-accent shadow-sm">
+                <Upload className="h-5 w-5" />
+              </span>
               <span className="text-sm font-medium text-foreground">
                 {fileName ? fileName : 'Choose a CSV file to upload'}
               </span>
@@ -208,7 +240,7 @@ export function CsvImportWizard({
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-muted/50 px-3 py-2.5">
               <div className="flex items-center gap-2 text-sm">
                 <span className="font-medium">{fileName}</span>
                 <Badge variant="info">{preview.totalRows} rows detected</Badge>
@@ -235,13 +267,13 @@ export function CsvImportWizard({
               </FormField>
             )}
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <p className="text-sm font-medium text-foreground">Map CSV columns</p>
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {preview.headers.map((header) => (
                   <div
                     key={header}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-muted/40 px-3 py-2"
                   >
                     <span className="truncate text-xs font-medium text-foreground">
                       {header}
@@ -267,7 +299,7 @@ export function CsvImportWizard({
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <p className="text-sm font-medium text-foreground">
                 Preview (first {preview.sampleRows.length} rows)
               </p>
@@ -293,7 +325,7 @@ export function CsvImportWizard({
               </Table>
             </div>
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 border-t border-border pt-4">
               <Button variant="secondary" onClick={handleClose}>
                 Cancel
               </Button>

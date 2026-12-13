@@ -1,51 +1,436 @@
 @import 'tailwindcss';
 
+/* Class-based dark mode: the theme toggle adds `.dark` to <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   color-scheme: light;
-  --background: #fafafa;
+  --background: #f8faff;
   --surface: #ffffff;
   --surface-elevated: #ffffff;
-  --foreground: #0f172a;
-  --muted: #f4f4f5;
+  --surface-muted: #f1f5ff;
+  --foreground: #172033;
+  --muted: #f1f5ff;
   --muted-foreground: #64748b;
   --border: #e2e8f0;
-  --accent: #0f172a;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
   --accent-foreground: #ffffff;
+  --accent-soft: #ede9fe;
+  --accent-violet: #7c3aed;
+  --accent-cyan: #06b6d4;
+  --tint-lavender: #ede9fe;
+  --tint-blue: #dbeafe;
+  --tint-cyan: #cffafe;
+  --gradient-primary: linear-gradient(135deg, #4f46e5, #7c3aed);
+  --gradient-accent: linear-gradient(135deg, #6366f1, #06b6d4);
+  --gradient-soft: linear-gradient(135deg, #ede9fe, #dbeafe 55%, #cffafe);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #172033;
+  --sidebar-muted: #64748b;
+  --sidebar-border: #eaeeff;
+  --sidebar-active: #ede9fe;
+  --success: #0e8f62;
+  --warning: #b7791f;
+  --danger: #d64545;
+  --shadow-card:
+    0 1px 2px rgb(23 32 51 / 0.04), 0 10px 30px -18px rgb(79 70 229 / 0.22);
+  --shadow-pop: 0 24px 60px -24px rgb(23 32 51 / 0.35);
 }
 
-.dark {
+/* Optional dark palette. Applied to the app shell and, when the toggle is on,
+   to the public marketing pages as well. */
+.dark,
+.dark .marketing-light {
   color-scheme: dark;
-  --background: #09090b;
-  --surface: #111114;
-  --surface-elevated: #18181b;
-  --foreground: #f8fafc;
-  --muted: #1e1e24;
-  --muted-foreground: #94a3b8;
-  --border: #27272a;
-  --accent: #f8fafc;
-  --accent-foreground: #09090b;
+  --background: #0b1020;
+  --surface: #121a2f;
+  --surface-elevated: #172040;
+  --surface-muted: #141c33;
+  --foreground: #f4f7fb;
+  --muted: #1a2440;
+  --muted-foreground: #9aa8c3;
+  --border: #26314f;
+  --accent: #818cf8;
+  --accent-hover: #a5b4fc;
+  --accent-foreground: #0b1020;
+  --accent-soft: rgb(129 140 248 / 0.18);
+  --accent-violet: #a78bfa;
+  --accent-cyan: #22d3ee;
+  --tint-lavender: rgb(167 139 250 / 0.16);
+  --tint-blue: rgb(96 165 250 / 0.16);
+  --tint-cyan: rgb(34 211 238 / 0.14);
+  --gradient-primary: linear-gradient(135deg, #6366f1, #7c3aed);
+  --gradient-accent: linear-gradient(135deg, #6366f1, #06b6d4);
+  --gradient-soft: linear-gradient(135deg, #1e1b4b, #172554 55%, #083344);
+  --sidebar: #101a33;
+  --sidebar-foreground: #eef2fb;
+  --sidebar-muted: #9aa8c3;
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-active: rgb(129 140 248 / 0.16);
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-pop: 0 24px 60px -24px rgb(0 0 0 / 0.55);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
+  --color-surface-muted: var(--surface-muted);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-violet: var(--accent-violet);
+  --color-accent-cyan: var(--accent-cyan);
+  --color-tint-lavender: var(--tint-lavender);
+  --color-tint-blue: var(--tint-blue);
+  --color-tint-cyan: var(--tint-cyan);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  text-rendering: optimizeLegibility;
+}
+
 body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-inter), Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-feature-settings: 'cv11', 'ss01';
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+input[type='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--accent);
+  border-radius: 0.25rem;
+}
+
+/* ---------- Application surfaces ---------- */
+
+/* Tinted working canvas used by authenticated pages. */
+.app-canvas {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(46% 34% at 12% -6%, rgb(237 233 254 / 0.9), transparent 62%),
+    radial-gradient(38% 30% at 98% 2%, rgb(207 250 254 / 0.6), transparent 62%);
+  background-repeat: no-repeat;
+}
+
+.grad-primary {
+  background-image: var(--gradient-primary);
+}
+
+.grad-accent {
+  background-image: var(--gradient-accent);
+}
+
+.grad-soft {
+  background-image: var(--gradient-soft);
+}
+
+.text-gradient {
+  background-image: linear-gradient(120deg, #4f46e5 10%, #7c3aed 55%, #06b6d4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Soft tinted panel used for icon containers and highlighted rows. */
+.surface-tint {
+  background-color: var(--accent-soft);
+}
+
+.auth-canvas {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(70% 42% at 8% -10%, rgb(237 233 254 / 0.95), transparent 66%),
+    radial-gradient(60% 42% at 100% 0%, rgb(207 250 254 / 0.7), transparent 64%),
+    radial-gradient(50% 40% at 50% 108%, rgb(219 234 254 / 0.8), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+.motion-pop {
+  animation: motion-pop 160ms ease;
+}
+
+.motion-fade {
+  animation: motion-fade 140ms ease;
+}
+
+.motion-drawer {
+  animation: motion-drawer 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes motion-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes motion-drawer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Public marketing shell. Light by default; follows the app dark theme when
+   the header toggle is on (dark tokens come from the `.dark .marketing-light`
+   part of the palette rule above). */
+.marketing-light {
+  color-scheme: light;
+  --background: #f8faff;
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --foreground: #172033;
+  --muted: #f1f5ff;
+  --muted-foreground: #64748b;
+  --border: #e2e8f0;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-foreground: #ffffff;
+  --accent-soft: #ede9fe;
+  --shadow-card: 0 10px 30px rgb(79 70 229 / 0.08);
+  --shadow-pop: 0 18px 50px rgb(79 70 229 / 0.14);
+  background: var(--background);
+  color: var(--foreground);
+  overflow-x: clip;
+}
+
+.m-wrap {
+  width: min(1120px, calc(100% - 2rem));
+  margin-inline: auto;
+}
+
+.m-display {
+  font-size: clamp(2.05rem, 4.8vw, 3.65rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+.m-grad-text {
+  background: linear-gradient(120deg, #4f46e5 10%, #7c3aed 55%, #06b6d4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Theme-aware marketing tints, washes and section backgrounds.
+   Light values match the original palette; dark values are translucent. */
+.m-tint-indigo { background-color: #eef2ff; }
+.m-tint-violet { background-color: #f5f3ff; }
+.m-tint-cyan { background-color: #ecfeff; }
+.m-tint-cyan-strong { background-color: #cffafe; }
+.m-tint-blue { background-color: #dbeafe; }
+.m-tint-amber { background-color: #fff7ed; }
+
+.m-wash-indigo { background-image: linear-gradient(135deg, #eef2ff, #ffffff); }
+.m-wash-violet { background-image: linear-gradient(135deg, #f5f3ff, #ffffff); }
+.m-wash-cyan { background-image: linear-gradient(135deg, #ecfeff, #ffffff); }
+.m-wash-cyan-strong { background-image: linear-gradient(135deg, #cffafe, #ffffff); }
+.m-wash-blue { background-image: linear-gradient(135deg, #dbeafe, #ffffff); }
+.m-wash-amber { background-image: linear-gradient(135deg, #fff7ed, #ffffff); }
+
+.m-hero-bg { background-image: linear-gradient(120deg, #eef2ff, #f5f3ff 42%, #ecfeff); }
+.m-steps-bg { background-image: linear-gradient(180deg, #f1f5ff, #f8faff); }
+
+.dark .m-tint-indigo { background-color: rgb(99 102 241 / 0.14); }
+.dark .m-tint-violet { background-color: rgb(124 58 237 / 0.16); }
+.dark .m-tint-cyan { background-color: rgb(6 182 212 / 0.13); }
+.dark .m-tint-cyan-strong { background-color: rgb(6 182 212 / 0.2); }
+.dark .m-tint-blue { background-color: rgb(59 130 246 / 0.16); }
+.dark .m-tint-amber { background-color: rgb(251 146 60 / 0.16); }
+
+.dark .m-wash-indigo { background-image: linear-gradient(135deg, rgb(99 102 241 / 0.18), transparent); }
+.dark .m-wash-violet { background-image: linear-gradient(135deg, rgb(124 58 237 / 0.2), transparent); }
+.dark .m-wash-cyan { background-image: linear-gradient(135deg, rgb(6 182 212 / 0.16), transparent); }
+.dark .m-wash-cyan-strong { background-image: linear-gradient(135deg, rgb(6 182 212 / 0.22), transparent); }
+.dark .m-wash-blue { background-image: linear-gradient(135deg, rgb(59 130 246 / 0.18), transparent); }
+.dark .m-wash-amber { background-image: linear-gradient(135deg, rgb(251 146 60 / 0.18), transparent); }
+
+.dark .m-hero-bg {
+  background-image: linear-gradient(
+    120deg,
+    rgb(99 102 241 / 0.16),
+    rgb(124 58 237 / 0.13) 42%,
+    rgb(6 182 212 / 0.13)
+  );
+}
+.dark .m-steps-bg {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent);
+}
+
+.m-cta {
+  border: 0 !important;
+  background-image: linear-gradient(135deg, #4f46e5, #7c3aed) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 24px rgb(79 70 229 / 0.28);
+}
+
+.m-cta:hover {
+  filter: brightness(1.06);
+}
+
+.m-hero {
+  display: grid;
+  align-items: center;
+  gap: 2.5rem;
+}
+
+.m-features,
+.m-showcase,
+.m-steps,
+.m-footer-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.m-desktop-nav,
+.m-desktop-actions {
+  display: none;
+}
+
+.m-menu-btn {
+  display: inline-flex;
+}
+
+@media (min-width: 640px) {
+  .m-wrap {
+    width: min(1120px, calc(100% - 3rem));
+  }
+
+  .m-features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .m-hero {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 3rem;
+  }
+
+  .m-features {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .m-steps {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .m-showcase {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: 2.5rem;
+  }
+
+  .m-footer-grid {
+    grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr));
+  }
+
+  .m-bar {
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) auto minmax(140px, 1fr);
+    align-items: center;
+  }
+
+  .m-desktop-nav,
+  .m-desktop-actions {
+    display: flex;
+  }
+
+  .m-desktop-actions {
+    justify-self: end;
+  }
+
+  .m-menu-btn,
+  .m-mobile-panel {
+    display: none !important;
+  }
+}
+
+.m-orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(36px);
+  pointer-events: none;
+}
+
+.m-float {
+  animation: m-float 8s ease-in-out infinite;
+}
+
+@keyframes m-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.m-card-hover {
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.m-card-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 40px rgb(79 70 229 / 0.12);
 }

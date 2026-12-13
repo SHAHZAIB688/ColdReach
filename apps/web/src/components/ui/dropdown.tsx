@@ -46,7 +46,7 @@ export function Dropdown({
         <div
           onClick={() => setOpen(false)}
           className={cn(
-            'absolute z-40 mt-2 min-w-[220px] rounded-xl border border-border bg-surface p-1.5 shadow-lg',
+            'motion-pop absolute z-40 mt-2 min-w-[220px] rounded-xl border border-border bg-surface p-1.5 shadow-pop',
             align === 'right' ? 'right-0' : 'left-0',
           )}
         >
@@ -74,7 +74,7 @@ export function DropdownItem({
       onClick={onClick}
       className={cn(
         'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted',
-        danger ? 'text-red-600 dark:text-red-400' : 'text-foreground',
+        danger ? 'text-danger' : 'text-foreground',
         className,
       )}
     >

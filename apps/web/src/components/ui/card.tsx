@@ -10,7 +10,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-xl border border-border bg-surface p-6 text-foreground shadow-xs',
+        'rounded-2xl border border-border bg-surface p-6 text-foreground shadow-card',
         className,
       )}
       {...props}
@@ -27,7 +27,7 @@ export function CardHeader({
   className?: string;
   children: ReactNode;
 }) {
-  return <div className={cn('mb-4 space-y-1', className)}>{children}</div>;
+  return <div className={cn('mb-5 space-y-1.5', className)}>{children}</div>;
 }
 
 export function CardTitle({
@@ -38,7 +38,7 @@ export function CardTitle({
   children: ReactNode;
 }) {
   return (
-    <h3 className={cn('text-base font-semibold tracking-tight', className)}>
+    <h3 className={cn('text-base font-semibold tracking-tight text-foreground', className)}>
       {children}
     </h3>
   );
@@ -52,7 +52,7 @@ export function CardDescription({
   children: ReactNode;
 }) {
   return (
-    <p className={cn('text-sm text-muted-foreground', className)}>{children}</p>
+    <p className={cn('text-sm leading-6 text-muted-foreground', className)}>{children}</p>
   );
 }
 

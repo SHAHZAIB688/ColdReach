@@ -188,7 +188,7 @@ export function LeadFormDialog({
     >
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         {serverError && (
-          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
+          <div className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
             {serverError}
           </div>
         )}
@@ -290,7 +290,7 @@ export function LeadFormDialog({
         </FormField>
 
         {lists.length > 0 && (
-          <div className="space-y-1.5">
+          <div className="space-y-2.5 rounded-2xl border border-border bg-surface-muted/40 p-4">
             <span className="block text-sm font-medium text-foreground">
               Lead lists
             </span>
@@ -329,7 +329,7 @@ export function LeadFormDialog({
           />
         </FormField>
 
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>

@@ -36,7 +36,7 @@ export function Tabs({
 
   return (
     <TabsContext.Provider value={{ value, setValue }}>
-      <div className={cn('space-y-4', className)}>{children}</div>
+      <div className={cn('space-y-5', className)}>{children}</div>
     </TabsContext.Provider>
   );
 }
@@ -52,7 +52,7 @@ export function TabsList({
     <div
       role="tablist"
       className={cn(
-        'inline-flex items-center gap-1 rounded-lg border border-border bg-muted/60 p-1',
+        'inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-surface-muted p-1',
         className,
       )}
     >
@@ -81,10 +81,10 @@ export function TabsTrigger({
       aria-selected={active}
       onClick={() => ctx.setValue(value)}
       className={cn(
-        'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+        'rounded-lg px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
         active
-          ? 'bg-surface text-foreground shadow-xs'
-          : 'text-muted-foreground hover:text-foreground',
+          ? 'grad-primary text-accent-foreground shadow-[0_8px_18px_-12px_rgb(79_70_229_/_0.9)]'
+          : 'text-muted-foreground hover:bg-accent-soft/60 hover:text-accent',
         className,
       )}
     >
