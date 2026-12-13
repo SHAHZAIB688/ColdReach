@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.next/
+**/.next/
+coverage/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Prisma generated client and local database data
+packages/database/generated/
+
+# Tooling and operating system files
+.turbo/
+.eslintcache
+.DS_Store
+Thumbs.db
+*.log

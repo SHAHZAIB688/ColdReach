@@ -1,0 +1,697 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  REVOKED
+  EXPIRED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  REPLIED
+  BOUNCED
+  UNSUBSCRIBED
+}
+
+enum LeadVerificationStatus {
+  UNVERIFIED
+  PENDING
+  VALID
+  INVALID
+  RISKY
+  UNKNOWN
+}
+
+enum EmailProvider {
+  GMAIL
+  MICROSOFT
+  SMTP
+}
+
+enum EmailAccountStatus {
+  PENDING
+  ACTIVE
+  DISCONNECTED
+  ERROR
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum SequenceStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum CampaignLeadStatus {
+  PENDING
+  ACTIVE
+  REPLIED
+  COMPLETED
+  BOUNCED
+  UNSUBSCRIBED
+}
+
+enum EmailJobStatus {
+  PENDING
+  SCHEDULED
+  PROCESSING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum EmailEventType {
+  QUEUED
+  PROCESSING
+  ACCEPTED
+  SENT
+  DELIVERED
+  OPENED
+  CLICKED
+  REPLIED
+  BOUNCED
+  COMPLAINED
+  FAILED
+}
+
+enum ConversationStatus {
+  OPEN
+  CLOSED
+  ARCHIVED
+}
+
+enum EmailDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum EmailMessageStatus {
+  RECEIVED
+  QUEUED
+  SENT
+  FAILED
+}
+
+enum SuppressionReason {
+  UNSUBSCRIBED
+  HARD_BOUNCE
+  COMPLAINT
+  MANUAL
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+  PAUSED
+}
+
+enum UsageMetric {
+  EMAIL_SENT
+  LEAD_STORED
+  EMAIL_VERIFIED
+}
+
+model User {
+  id                      String                   @id @default(cuid())
+  email                   String                   @unique
+  name                    String?
+  passwordHash            String?
+  emailVerifiedAt         DateTime?                @db.Timestamptz(3)
+  isPlatformAdmin         Boolean                  @default(false)
+  isSuspended             Boolean                  @default(false)
+  createdAt               DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                 @updatedAt @db.Timestamptz(3)
+  memberships             WorkspaceMember[]
+  sessions                Session[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  oauthStates             OAuthState[]
+  auditLogs               AuditLog[]
+
+  @@index([createdAt])
+}
+
+model Session {
+  id                String   @id @default(cuid())
+  userId            String
+  tokenHash         String   @unique
+  activeWorkspaceId String?
+  expiresAt         DateTime @db.Timestamptz(3)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+}
+
+model Workspace {
+  id              String            @id @default(cuid())
+  name            String
+  slug            String            @unique
+  isSuspended     Boolean           @default(false)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+  members         WorkspaceMember[]
+  invitations     Invitation[]
+  leads           Lead[]
+  leadLists       LeadList[]
+  emailAccounts             EmailAccount[]
+  oauthStates               OAuthState[]
+  campaigns                 Campaign[]
+  emailVerificationResults  EmailVerificationResult[]
+  sequences       Sequence[]
+  sequenceSteps   SequenceStep[]
+  campaignLeads   CampaignLead[]
+  emailJobs       EmailJob[]
+  emailEvents     EmailEvent[]
+  conversations   Conversation[]
+  emailMessages   EmailMessage[]
+  suppressions    Suppression[]
+  subscription    Subscription?
+  invoices        Invoice[]
+  usageRecords    UsageRecord[]
+  auditLogs       AuditLog[]
+  leadListMembers LeadListMember[]
+
+  @@index([createdAt])
+}
+
+model WorkspaceMember {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole @default(MEMBER)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  invitations Invitation[]  @relation("InvitationInvitedBy")
+  auditLogs   AuditLog[]
+
+  @@unique([workspaceId, userId])
+  @@unique([id, workspaceId])
+  @@index([userId])
+  @@index([workspaceId, role])
+}
+
+model Invitation {
+  id                String           @id @default(cuid())
+  workspaceId       String
+  invitedByMemberId String
+  email             String
+  role              WorkspaceRole    @default(MEMBER)
+  tokenHash         String           @unique
+  status            InvitationStatus @default(PENDING)
+  expiresAt         DateTime         @db.Timestamptz(3)
+  acceptedAt        DateTime?        @db.Timestamptz(3)
+  rejectedAt        DateTime?        @db.Timestamptz(3)
+  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
+  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedBy         WorkspaceMember  @relation("InvitationInvitedBy", fields: [invitedByMemberId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@index([workspaceId, email, status])
+  @@index([workspaceId, expiresAt])
+}
+
+model Lead {
+  id                 String                 @id @default(cuid())
+  workspaceId        String
+  email              String
+  firstName          String?
+  lastName           String?
+  companyName        String?
+  jobTitle           String?
+  website            String?
+  country            String?
+  linkedinUrl        String?
+  status             LeadStatus             @default(NEW)
+  verificationStatus LeadVerificationStatus @default(UNVERIFIED)
+  tags               String[]               @default([])
+  customFields       Json?
+  lastContactedAt    DateTime?              @db.Timestamptz(3)
+  createdAt          DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime               @updatedAt @db.Timestamptz(3)
+  workspace          Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  listMemberships     LeadListMember[]
+  campaignLinks       CampaignLead[]
+  conversations       Conversation[]
+  verificationResults EmailVerificationResult[]
+
+  @@unique([workspaceId, email])
+  @@unique([id, workspaceId])
+  @@index([workspaceId, status, createdAt])
+  @@index([workspaceId, verificationStatus])
+  @@index([workspaceId, country])
+  @@index([workspaceId, companyName])
+}
+
+model LeadList {
+  id          String           @id @default(cuid())
+  workspaceId String
+  name        String
+  description String?
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  members     LeadListMember[]
+  campaigns   Campaign[]
+
+  @@unique([workspaceId, name])
+  @@unique([id, workspaceId])
+  @@index([workspaceId, createdAt])
+}
+
+model LeadListMember {
+  id          String    @id @default(cuid())
+  workspaceId String
+  leadListId  String
+  leadId      String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  leadList    LeadList  @relation(fields: [leadListId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  lead        Lead      @relation(fields: [leadId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@unique([workspaceId, leadListId, leadId])
+  @@index([workspaceId, leadId])
+}
+
+model EmailAccount {
+  id                    String             @id @default(cuid())
+  workspaceId           String
+  provider              EmailProvider
+  emailAddress          String
+  displayName           String?
+  status                EmailAccountStatus @default(PENDING)
+  credentialsCiphertext Bytes?
+  credentialsNonce      Bytes?
+  credentialsKeyVersion String?
+  credentialExpiresAt   DateTime?          @db.Timestamptz(3)
+  scopes                String[]           @default([])
+  lastCheckedAt         DateTime?          @db.Timestamptz(3)
+  lastErrorCode         String?
+  lastErrorMessage      String?
+  dailySendLimit        Int                @default(50)
+  hourlySendLimit       Int                @default(15)
+  sendingWindowStart    Int                @default(8)
+  sendingWindowEnd      Int                @default(18)
+  sendingTimezone       String             @default("UTC")
+  isPaused              Boolean            @default(false)
+  createdAt             DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime           @updatedAt @db.Timestamptz(3)
+  workspace             Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaigns             Campaign[]
+  emailJobs             EmailJob[]
+  conversations         Conversation[]
+  emailMessages         EmailMessage[]
+
+  @@unique([workspaceId, emailAddress])
+  @@unique([id, workspaceId])
+  @@index([workspaceId, status])
+}
+
+model OAuthState {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  provider    EmailProvider
+  stateHash   String        @unique
+  expiresAt   DateTime      @db.Timestamptz(3)
+  usedAt      DateTime?     @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, provider, expiresAt])
+  @@index([expiresAt])
+}
+
+model Campaign {
+  id                 String         @id @default(cuid())
+  workspaceId        String
+  leadListId         String?
+  emailAccountId     String?
+  name               String
+  status             CampaignStatus @default(DRAFT)
+  scheduledAt        DateTime?      @db.Timestamptz(3)
+  startedAt          DateTime?      @db.Timestamptz(3)
+  completedAt        DateTime?      @db.Timestamptz(3)
+  sendingWindowStart Int            @default(8)
+  sendingWindowEnd   Int            @default(18)
+  sendingTimezone    String         @default("UTC")
+  sendingDays        Int[]          @default([1, 2, 3, 4, 5])
+  dailyLimit         Int            @default(50)
+  createdAt          DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  leadList       LeadList?      @relation(fields: [leadListId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  emailAccount   EmailAccount?  @relation(fields: [emailAccountId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  sequence       Sequence?
+  leads          CampaignLead[]
+  emailJobs      EmailJob[]
+
+  @@unique([id, workspaceId])
+  @@index([workspaceId, status, createdAt])
+  @@index([workspaceId, scheduledAt])
+}
+
+model Sequence {
+  id          String         @id @default(cuid())
+  workspaceId String
+  campaignId  String         @unique
+  name        String
+  status      SequenceStatus @default(DRAFT)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @db.Timestamptz(3)
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaign    Campaign       @relation(fields: [campaignId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  steps       SequenceStep[]
+
+  @@unique([campaignId, workspaceId])
+  @@unique([id, workspaceId, campaignId])
+  @@index([workspaceId, status])
+}
+
+model SequenceStep {
+  id          String     @id @default(cuid())
+  workspaceId String
+  campaignId  String
+  sequenceId  String
+  position    Int
+  delayDays   Int        @default(0)
+  subject     String
+  bodyText    String
+  bodyHtml    String?
+  enabled     Boolean    @default(true)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  sequence    Sequence   @relation(fields: [sequenceId, workspaceId, campaignId], references: [id, workspaceId, campaignId], onDelete: Cascade)
+  emailJobs   EmailJob[]
+
+  @@unique([workspaceId, sequenceId, position])
+  @@unique([id, workspaceId, campaignId])
+  @@index([workspaceId, campaignId])
+}
+
+model CampaignLead {
+  id                  String             @id @default(cuid())
+  workspaceId         String
+  campaignId          String
+  leadId              String
+  status              CampaignLeadStatus @default(PENDING)
+  currentStepPosition Int                @default(0)
+  enrolledAt          DateTime           @default(now()) @db.Timestamptz(3)
+  completedAt DateTime?          @db.Timestamptz(3)
+  createdAt   DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @db.Timestamptz(3)
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaign    Campaign           @relation(fields: [campaignId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  lead        Lead               @relation(fields: [leadId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  emailJobs   EmailJob[]
+
+  @@unique([workspaceId, campaignId, leadId])
+  @@unique([id, workspaceId, campaignId])
+  @@index([workspaceId, campaignId, status])
+  @@index([workspaceId, leadId])
+}
+
+model EmailJob {
+  id               String         @id @default(cuid())
+  workspaceId      String
+  campaignId       String?
+  campaignLeadId   String?
+  emailAccountId   String?
+  sequenceStepId   String?
+  toEmail          String?
+  subject          String?
+  textBody         String?
+  htmlBody         String?
+  idempotencyKey   String
+  status           EmailJobStatus @default(PENDING)
+  scheduledAt      DateTime?      @db.Timestamptz(3)
+  processedAt      DateTime?      @db.Timestamptz(3)
+  deadLetteredAt   DateTime?      @db.Timestamptz(3)
+  attemptCount     Int            @default(0)
+  lastErrorCode    String?
+  lastErrorMessage String?
+  createdAt        DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @db.Timestamptz(3)
+  workspace        Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaign         Campaign?      @relation(fields: [campaignId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  campaignLead     CampaignLead?  @relation(fields: [campaignLeadId, workspaceId, campaignId], references: [id, workspaceId, campaignId], onDelete: Cascade)
+  emailAccount     EmailAccount?  @relation(fields: [emailAccountId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  sequenceStep     SequenceStep?  @relation(fields: [sequenceStepId, workspaceId, campaignId], references: [id, workspaceId, campaignId], onDelete: Cascade)
+  events           EmailEvent[]
+
+  @@unique([workspaceId, idempotencyKey])
+  @@unique([id, workspaceId])
+  @@index([workspaceId, status, scheduledAt])
+  @@index([workspaceId, campaignId, status])
+  @@index([workspaceId, emailAccountId, status, processedAt])
+}
+
+model EmailEvent {
+  id              String         @id @default(cuid())
+  workspaceId     String
+  emailJobId      String?
+  emailMessageId  String?
+  providerEventId String?
+  type            EmailEventType
+  occurredAt      DateTime       @db.Timestamptz(3)
+  metadata        Json?
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+  workspace       Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  emailJob        EmailJob?      @relation(fields: [emailJobId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  emailMessage    EmailMessage?  @relation(fields: [emailMessageId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@unique([workspaceId, providerEventId])
+  @@index([workspaceId, type, occurredAt])
+  @@index([workspaceId, emailJobId, occurredAt])
+  @@index([workspaceId, emailMessageId])
+}
+
+model Conversation {
+  id               String             @id @default(cuid())
+  workspaceId      String
+  leadId           String
+  emailAccountId   String
+  campaignId       String?
+  providerThreadId String?
+  subject          String?
+  status           ConversationStatus @default(OPEN)
+  isRead           Boolean            @default(false)
+  repliedAt        DateTime?          @db.Timestamptz(3)
+  lastMessageAt    DateTime?          @db.Timestamptz(3)
+  createdAt        DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @db.Timestamptz(3)
+  workspace        Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  lead             Lead               @relation(fields: [leadId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  emailAccount     EmailAccount       @relation(fields: [emailAccountId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  messages         EmailMessage[]
+
+  @@unique([id, workspaceId, emailAccountId])
+  @@unique([workspaceId, emailAccountId, providerThreadId])
+  @@index([workspaceId, status, lastMessageAt])
+  @@index([workspaceId, isRead, lastMessageAt])
+  @@index([workspaceId, leadId])
+}
+
+model EmailMessage {
+  id                String             @id @default(cuid())
+  workspaceId       String
+  emailAccountId    String
+  conversationId    String
+  providerMessageId String?
+  direction         EmailDirection
+  status            EmailMessageStatus
+  fromAddress       String
+  toAddress         String
+  subject           String?
+  textBody          String?
+  sentAt            DateTime?          @db.Timestamptz(3)
+  createdAt         DateTime           @default(now()) @db.Timestamptz(3)
+  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  conversation      Conversation       @relation(fields: [conversationId, workspaceId, emailAccountId], references: [id, workspaceId, emailAccountId], onDelete: Cascade)
+  emailAccount      EmailAccount       @relation(fields: [emailAccountId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  events            EmailEvent[]
+
+  @@unique([workspaceId, emailAccountId, providerMessageId])
+  @@unique([id, workspaceId])
+  @@index([workspaceId, conversationId, createdAt])
+  @@index([workspaceId, sentAt])
+}
+
+model Suppression {
+  id          String            @id @default(cuid())
+  workspaceId String
+  email       String
+  reason      SuppressionReason
+  source      String?
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, email])
+  @@index([workspaceId, reason, createdAt])
+}
+
+model Subscription {
+  id                     String             @id @default(cuid())
+  workspaceId            String             @unique
+  provider               String
+  providerCustomerId     String?
+  providerSubscriptionId String?
+  planId                 String
+  status                 SubscriptionStatus @default(INCOMPLETE)
+  currentPeriodStart     DateTime?          @db.Timestamptz(3)
+  currentPeriodEnd       DateTime?          @db.Timestamptz(3)
+  cancelAtPeriodEnd      Boolean            @default(false)
+  createdAt              DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime           @updatedAt @db.Timestamptz(3)
+  workspace              Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerCustomerId])
+  @@unique([provider, providerSubscriptionId])
+  @@index([status, currentPeriodEnd])
+}
+
+model Invoice {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  subscriptionId    String?
+  provider          String
+  providerInvoiceId String
+  amountCents       Int
+  currency          String    @default("usd")
+  status            String
+  hostedInvoiceUrl  String?
+  periodStart       DateTime? @db.Timestamptz(3)
+  periodEnd         DateTime? @db.Timestamptz(3)
+  issuedAt          DateTime  @default(now()) @db.Timestamptz(3)
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerInvoiceId])
+  @@index([workspaceId, issuedAt])
+}
+
+model BillingWebhookEvent {
+  id              String   @id @default(cuid())
+  provider        String
+  providerEventId String
+  eventType       String
+  processedAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([provider, providerEventId])
+}
+
+model UsageRecord {
+  id          String      @id @default(cuid())
+  workspaceId String
+  metric      UsageMetric
+  quantity    Decimal     @db.Decimal(20, 6)
+  unit        String
+  sourceId    String?
+  occurredAt  DateTime    @default(now()) @db.Timestamptz(3)
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, metric, sourceId])
+  @@index([workspaceId, metric, occurredAt])
+}
+
+model AuditLog {
+  id                String           @id @default(cuid())
+  workspaceId       String
+  actorUserId       String?
+  action            String
+  entityType        String
+  entityId          String?
+  requestId         String?
+  metadata          Json?
+  occurredAt        DateTime         @default(now()) @db.Timestamptz(3)
+  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor             User?            @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  workspaceMember   WorkspaceMember? @relation(fields: [workspaceMemberId], references: [id])
+  workspaceMemberId String?
+
+  @@index([workspaceId, occurredAt])
+  @@index([workspaceId, entityType, entityId, occurredAt])
+  @@index([workspaceId, actorUserId, occurredAt])
+}
+
+model EmailVerificationResult {
+  id           String                 @id @default(cuid())
+  workspaceId  String
+  leadId       String
+  email        String
+  status       LeadVerificationStatus
+  provider     String
+  syntaxValid  Boolean
+  domainValid  Boolean
+  dnsValid     Boolean
+  mxFound      Boolean
+  isDisposable Boolean                @default(false)
+  isRoleBased  Boolean                @default(false)
+  reason       String?
+  checkedAt    DateTime               @default(now()) @db.Timestamptz(3)
+  workspace    Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  lead         Lead                   @relation(fields: [leadId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@index([workspaceId, leadId, checkedAt])
+  @@index([workspaceId, status, checkedAt])
+}

@@ -1,0 +1,51 @@
+{
+  "name": "coldreach",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.22.3",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "overrides": {
+    "@nestjs/cli": {
+      "minimatch": "^11.0.13"
+    },
+    "@prisma/config": {
+      "effect": "^3.22.6"
+    }
+  },
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@coldreach/web",
+    "dev:api": "npm run start:dev --workspace=@coldreach/api",
+    "dev:worker": "npm run start:dev --workspace=@coldreach/worker",
+    "dev:infra": "docker compose up -d postgres redis",
+    "infra:down": "docker compose down",
+    "db:validate": "npm run prisma:validate --workspace=@coldreach/database",
+    "db:format": "npm run prisma:format --workspace=@coldreach/database",
+    "db:generate": "npm run prisma:generate --workspace=@coldreach/database",
+    "db:migrate": "npm run prisma:migrate --workspace=@coldreach/database --",
+    "db:migrate:deploy": "npm run prisma:migrate:deploy --workspace=@coldreach/database",
+    "db:migrate:status": "npm run prisma:migrate:status --workspace=@coldreach/database",
+    "db:seed": "npm run prisma:seed --workspace=@coldreach/database",
+    "build": "npm run db:generate && npm run build --workspace=@coldreach/shared && npm run build --workspace=@coldreach/database && npm run build --workspace=@coldreach/api && npm run build --workspace=@coldreach/web && npm run build --workspace=@coldreach/worker",
+    "test": "npm run test --workspace=@coldreach/api && npm run test --workspace=@coldreach/worker && npm run test --workspace=@coldreach/web",
+    "lint": "eslint .",
+    "lint:workspaces": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run db:generate && npm run build --workspace=@coldreach/shared && npm run build --workspace=@coldreach/database && npm run typecheck --workspace=@coldreach/shared && npm run typecheck --workspace=@coldreach/database && npm run typecheck --workspace=@coldreach/api && npm run typecheck --workspace=@coldreach/web && npm run typecheck --workspace=@coldreach/worker",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/node": "^22.0.0",
+    "eslint": "^10.0.0",
+    "globals": "^17.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^6.0.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}

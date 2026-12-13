@@ -1,0 +1,6 @@
+{
+  "name": "@coldreach/config",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared TypeScript and code-quality configuration for ColdReach workspaces."
+}
