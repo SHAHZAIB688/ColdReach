@@ -3,33 +3,21 @@
 import {
   BarChart3,
   Bell,
-  Building2,
   ChevronDown,
   CircleHelp,
-  CreditCard,
-  Gauge,
-  HeartPulse,
   Inbox,
   LayoutDashboard,
   ListFilter,
   LogOut,
   Mail,
   MailWarning,
-  Megaphone,
   Menu,
   Moon,
-  Package,
   PanelLeft,
-  Receipt,
-  RefreshCw,
-  ScrollText,
   Search,
   Send,
   Settings,
-  ShieldCheck,
   Sun,
-  TrendingUp,
-  UserCog,
   Users,
   X,
 } from 'lucide-react';
@@ -48,9 +36,7 @@ import {
 } from '@/components/ui';
 import { useToast } from '@/components/ui/toast';
 import { useLogout, useResendVerification, useSession } from '@/features/auth/use-auth';
-import { usePendingInvitations } from '@/features/workspaces/use-workspaces';
 import { cn } from '@/lib/utils';
-import { WorkspaceSwitcher } from './workspace-switcher';
 
 interface NavItem {
   label: string;
@@ -73,14 +59,14 @@ const navGroups: NavGroup[] = [
     label: 'Prospects',
     items: [
       { label: 'Leads', href: '/leads', icon: Users },
-      { label: 'Lead Lists', href: '/lead-lists', icon: ListFilter },
+      { label: 'Lists', href: '/lead-lists', icon: ListFilter },
     ],
   },
   {
     label: 'Outreach',
     items: [
-      { label: 'Campaigns', href: '/campaigns', icon: Send },
       { label: 'Email Accounts', href: '/email-accounts', icon: Mail },
+      { label: 'Campaigns', href: '/campaigns', icon: Send },
       { label: 'Inbox', href: '/inbox', icon: Inbox },
     ],
   },
@@ -90,55 +76,8 @@ const navGroups: NavGroup[] = [
   },
 ];
 
-const workspaceNav: NavItem[] = [
+const accountNav: NavItem[] = [
   { label: 'Settings', href: '/settings', icon: Settings, matchPrefix: '/settings' },
-  { label: 'Billing', href: '/billing', icon: CreditCard },
-];
-
-/**
- * Role-specific navigation rendered in place of the workspace navigation when a
- * platform administrator is browsing the `/admin` route namespace. It reuses the
- * same sidebar component and link styling; only the route set changes.
- */
-const adminNavGroups: NavGroup[] = [
-  {
-    label: 'Overview',
-    items: [{ label: 'Admin Dashboard', href: '/admin/dashboard', icon: Gauge }],
-  },
-  {
-    label: 'Management',
-    items: [
-      { label: 'Users', href: '/admin/users', icon: Users },
-      { label: 'Workspaces', href: '/admin/workspaces', icon: Building2 },
-      { label: 'Campaigns', href: '/admin/campaigns', icon: Megaphone },
-      { label: 'Email Accounts', href: '/admin/email-accounts', icon: Mail },
-    ],
-  },
-  {
-    label: 'Monetization',
-    items: [
-      { label: 'Subscription Plans', href: '/admin/plans', icon: Package },
-      { label: 'Subscriptions', href: '/admin/subscriptions', icon: RefreshCw },
-      { label: 'Payments', href: '/admin/payments', icon: Receipt },
-      { label: 'Revenue Analytics', href: '/admin/revenue', icon: TrendingUp },
-    ],
-  },
-  {
-    label: 'Platform',
-    items: [
-      { label: 'Platform Analytics', href: '/admin/analytics', icon: BarChart3 },
-      { label: 'System Logs', href: '/admin/system-logs', icon: ScrollText },
-      { label: 'Email Provider Health', href: '/admin/providers', icon: HeartPulse },
-    ],
-  },
-  {
-    label: 'Settings',
-    items: [
-      { label: 'Platform Settings', href: '/admin/settings', icon: Settings },
-      { label: 'Admin Profile', href: '/admin/profile', icon: UserCog },
-      { label: 'Audit Logs', href: '/admin/audit-logs', icon: ShieldCheck },
-    ],
-  },
 ];
 
 const crumbLabels: Record<string, string> = {
@@ -150,22 +89,7 @@ const crumbLabels: Record<string, string> = {
   inbox: 'Inbox',
   analytics: 'Analytics',
   settings: 'Settings',
-  billing: 'Billing',
-  admin: 'Admin',
-  account: 'Account',
-  workspace: 'Workspace',
   callback: 'Connection',
-  workspaces: 'Workspaces',
-  new: 'New',
-  users: 'Users',
-  plans: 'Subscription plans',
-  subscriptions: 'Subscriptions',
-  payments: 'Payments',
-  revenue: 'Revenue analytics',
-  providers: 'Email provider health',
-  'system-logs': 'System logs',
-  'audit-logs': 'Audit logs',
-  profile: 'Admin profile',
 };
 
 function breadcrumbsFor(pathname: string) {
@@ -185,7 +109,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
   const { data: session, isLoading, isError } = useSession();
-  const { data: pendingInvitations } = usePendingInvitations(Boolean(session));
   const logout = useLogout();
   const resendVerification = useResendVerification();
   const toast = useToast();
@@ -256,15 +179,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     router.push(query ? `/leads?q=${encodeURIComponent(query)}` : '/leads');
   };
 
-  const notificationCount =
-    (pendingInvitations?.length ?? 0) + (session.user.emailVerifiedAt ? 0 : 1);
+  const notificationCount = session.user.emailVerifiedAt ? 0 : 1;
 
   const initials = (session.user.name ?? session.user.email).slice(0, 2).toUpperCase();
-
-  const isPlatformAdmin = Boolean(session.user.isPlatformAdmin);
-  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
-  const showAdminNav = isPlatformAdmin && isAdminRoute;
-  const activeNavGroups = showAdminNav ? adminNavGroups : navGroups;
 
   const renderNavLink = (item: NavItem, compact: boolean) => {
     const Icon = item.icon;
@@ -322,13 +239,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
       <DropdownSeparator />
-      <DropdownItem onClick={() => router.push('/settings/account')}>
-        <UserCog className="h-4 w-4" />
-        Account settings
-      </DropdownItem>
-      <DropdownItem onClick={() => router.push('/settings/workspace')}>
+      <DropdownItem onClick={() => router.push('/settings')}>
         <Settings className="h-4 w-4" />
-        Workspace settings
+        Settings
       </DropdownItem>
       <DropdownSeparator />
       <DropdownItem danger onClick={() => void handleLogout()}>
@@ -407,15 +320,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           </div>
         )}
-        {!compact && (
-          <div className="shrink-0 pb-4">
-            <WorkspaceSwitcher
-              workspaces={session.workspaces}
-              activeWorkspaceId={session.activeWorkspaceId}
-            />
-          </div>
-        )}
-
         <nav
           className={cn(
             'min-h-0 flex-1',
@@ -423,7 +327,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           aria-label="Primary navigation"
         >
-          {activeNavGroups.map((group) => (
+          {navGroups.map((group) => (
             <div key={group.label} className="space-y-1.5">
               {!compact && (
                 <p className="px-3 text-[10px] leading-4 font-semibold tracking-[0.16em] text-sidebar-muted/70 uppercase">
@@ -441,28 +345,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="mt-3 shrink-0 space-y-1 border-t border-sidebar-border pt-3">
         {!compact && (
           <p className="px-3 pb-1 text-[10px] leading-4 font-semibold tracking-[0.16em] text-sidebar-muted/70 uppercase">
-            {showAdminNav ? 'Application' : 'Workspace'}
+            Account
           </p>
         )}
-        <nav
-          className="space-y-0.5"
-          aria-label={showAdminNav ? 'Application navigation' : 'Workspace navigation'}
-        >
-          {showAdminNav ? (
-            renderNavLink(
-              { label: 'Back to app', href: '/dashboard', icon: LayoutDashboard },
-              compact,
-            )
-          ) : (
-            <>
-              {workspaceNav.map((item) => renderNavLink(item, compact))}
-              {isPlatformAdmin &&
-                renderNavLink(
-                  { label: 'Admin', href: '/admin/dashboard', icon: ShieldCheck },
-                  compact,
-                )}
-            </>
-          )}
+        <nav className="space-y-0.5" aria-label="Account navigation">
+          {accountNav.map((item) => renderNavLink(item, compact))}
         </nav>
       </div>
     </div>
@@ -551,14 +438,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Settings className="h-4 w-4" />
                   Settings
                 </DropdownItem>
-                <DropdownItem onClick={() => router.push('/settings/account')}>
-                  <UserCog className="h-4 w-4" />
-                  Account and security
-                </DropdownItem>
-                <DropdownItem onClick={() => router.push('/billing')}>
-                  <CreditCard className="h-4 w-4" />
-                  Billing and plans
-                </DropdownItem>
               </Dropdown>
 
               <Dropdown
@@ -592,12 +471,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                         <span>Verify your email address</span>
                       </DropdownItem>
                     )}
-                    {(pendingInvitations ?? []).map((inv) => (
-                      <DropdownItem key={inv.id} onClick={() => router.push('/settings/account')}>
-                        <Users className="h-4 w-4 text-accent" />
-                        <span className="truncate">Invite to {inv.workspaceName}</span>
-                      </DropdownItem>
-                    ))}
                   </>
                 )}
               </Dropdown>

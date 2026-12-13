@@ -5,13 +5,9 @@ import type { AnalyticsDateRange } from '@coldreach/shared';
 
 import { analyticsApi } from './analytics-api';
 
-export function useAnalyticsDashboard(
-  workspaceId: string | null,
-  range: AnalyticsDateRange,
-) {
+export function useAnalyticsDashboard(range: AnalyticsDateRange) {
   return useQuery({
-    queryKey: ['workspaces', workspaceId, 'analytics', range],
-    queryFn: () => analyticsApi.getDashboard(workspaceId!, range),
-    enabled: Boolean(workspaceId),
+    queryKey: ['analytics', range],
+    queryFn: () => analyticsApi.getDashboard(range),
   });
 }

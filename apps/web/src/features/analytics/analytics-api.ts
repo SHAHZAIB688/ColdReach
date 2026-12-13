@@ -3,8 +3,6 @@ import type { AnalyticsDashboardResponse, AnalyticsDateRange } from '@coldreach/
 import { apiFetch } from '@/lib/api-client';
 
 export const analyticsApi = {
-  getDashboard: (workspaceId: string, range: AnalyticsDateRange) =>
-    apiFetch<AnalyticsDashboardResponse>(
-      `workspaces/${workspaceId}/analytics?range=${range}`,
-    ),
+  getDashboard: (range: AnalyticsDateRange) =>
+    apiFetch<AnalyticsDashboardResponse>(`analytics?range=${range}`),
 };

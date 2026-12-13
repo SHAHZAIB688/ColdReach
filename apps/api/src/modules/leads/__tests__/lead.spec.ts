@@ -1,30 +1,18 @@
 import assert from 'node:assert/strict';
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
 import { describe, it } from 'node:test';
 
 import type { PrismaService } from '../../../common/prisma/prisma.service.js';
-import type { WorkspaceMembershipContext } from '../../workspaces/workspace.decorators.js';
-import {
-  WorkspaceMemberGuard,
-  WorkspaceRolesGuard,
-} from '../../workspaces/workspace.guards.js';
+import type { OwnerContext } from '../../owner/owner.decorators.js';
+import { OwnerAuthGuard } from '../../owner/owner.guards.js';
 import { parseCsv, serializeCsv, suggestColumnMapping } from '../csv.util.js';
 import { LeadService } from '../lead.service.js';
 
-function createActor(role: WorkspaceMembershipContext['role'] = 'MEMBER'): WorkspaceMembershipContext {
+function createActor(): OwnerContext {
   return {
     id: 'mem-1',
     workspaceId: 'ws-1',
     userId: 'user-1',
-    role,
-    workspace: {
-      id: 'ws-1',
-      name: 'Test Workspace',
-      slug: 'test-workspace',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
   };
 }
 
@@ -107,7 +95,7 @@ describe('LeadService CSV import, duplicates, batching, and pagination', () => {
       lines.push(`lead${i}@bulk.example,Lead${i}`);
     }
 
-    const summary = await service.importCsv(createActor('ADMIN'), {
+    const summary = await service.importCsv(createActor(), {
       csvContent: lines.join('\n'),
       mapping: { email: 'email', first_name: 'firstName' },
     });
@@ -161,49 +149,56 @@ describe('LeadService CSV import, duplicates, batching, and pagination', () => {
   });
 });
 
-describe('Workspace RBAC and membership guards', () => {
-  it('blocks VIEWER from lead write routes and allows MEMBER', () => {
-    const reflector = {
-      getAllAndOverride: () => ['OWNER', 'ADMIN', 'MEMBER'],
-    } as unknown as Reflector;
+describe('OwnerAuthGuard (single-owner)', () => {
+  const makeContext = (request: Record<string, unknown>) =>
+    ({
+      switchToHttp: () => ({
+        getRequest: () => request,
+      }),
+    }) as unknown as ExecutionContext;
 
-    const guard = new WorkspaceRolesGuard(reflector);
-
-    const makeContext = (role: WorkspaceMembershipContext['role']) =>
-      ({
-        getHandler: () => ({}),
-        getClass: () => ({}),
-        switchToHttp: () => ({
-          getRequest: () => ({
-            workspaceMembership: createActor(role),
-          }),
-        }),
-      }) as unknown as ExecutionContext;
-
-    assert.equal(guard.canActivate(makeContext('MEMBER')), true);
-    assert.throws(() => guard.canActivate(makeContext('VIEWER')), ForbiddenException);
-  });
-
-  it('rejects non-members in WorkspaceMemberGuard', async () => {
+  it('resolves the personal workspace for the authenticated owner', async () => {
     const mockPrisma = {
       client: {
         workspaceMember: {
-          findUnique: async () => null,
+          findFirst: async () => ({ id: 'mem-1', workspaceId: 'ws-1', userId: 'user-1' }),
         },
       },
     } as unknown as PrismaService;
 
-    const guard = new WorkspaceMemberGuard(mockPrisma);
-    const ctx = {
-      switchToHttp: () => ({
-        getRequest: () => ({
-          authUser: { id: 'user-1' },
-          params: { workspaceId: 'ws-other' },
-          headers: {},
-        }),
-      }),
-    } as unknown as ExecutionContext;
+    const guard = new OwnerAuthGuard(mockPrisma);
+    const request: Record<string, unknown> = { authUser: { id: 'user-1' } };
 
-    await assert.rejects(() => guard.canActivate(ctx), ForbiddenException);
+    assert.equal(await guard.canActivate(makeContext(request)), true);
+    assert.deepEqual(request.ownerContext, {
+      id: 'mem-1',
+      workspaceId: 'ws-1',
+      userId: 'user-1',
+    });
+  });
+
+  it('rejects requests without an owner workspace', async () => {
+    const mockPrisma = {
+      client: {
+        workspaceMember: {
+          findFirst: async () => null,
+        },
+      },
+    } as unknown as PrismaService;
+
+    const guard = new OwnerAuthGuard(mockPrisma);
+    await assert.rejects(
+      () => guard.canActivate(makeContext({ authUser: { id: 'user-1' } })),
+      ForbiddenException,
+    );
+  });
+
+  it('rejects unauthenticated requests', async () => {
+    const mockPrisma = {
+      client: { workspaceMember: { findFirst: async () => null } },
+    } as unknown as PrismaService;
+
+    const guard = new OwnerAuthGuard(mockPrisma);
+    await assert.rejects(() => guard.canActivate(makeContext({})), ForbiddenException);
   });
 });

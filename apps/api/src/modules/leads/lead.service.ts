@@ -3,7 +3,6 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  Optional,
 } from '@nestjs/common';
 import type { Prisma } from '@coldreach/database';
 import type {
@@ -18,8 +17,7 @@ import type {
 
 import { normalizeEmail } from '../../common/crypto/token.util.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
-import { EntitlementService } from '../billing/entitlement.service.js';
-import type { WorkspaceMembershipContext } from '../workspaces/workspace.decorators.js';
+import type { OwnerContext } from '../owner/owner.decorators.js';
 import { parseCsv, serializeCsv, suggestColumnMapping } from './csv.util.js';
 import {
   createLeadSchema,
@@ -81,10 +79,7 @@ type SelectedLead = Prisma.LeadGetPayload<{ select: typeof leadSelect }>;
 
 @Injectable()
 export class LeadService {
-  constructor(
-    private readonly prisma: PrismaService,
-    @Optional() private readonly entitlement?: EntitlementService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   private mapLead(row: SelectedLead): LeadItem {
     return {
@@ -223,12 +218,9 @@ export class LeadService {
   }
 
   async createLead(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     dto: CreateLeadDto,
   ): Promise<LeadItem> {
-    if (this.entitlement) {
-      await this.entitlement.assertWithinLimit(actor.workspaceId, 'leads', 1);
-    }
     const email = normalizeEmail(dto.email);
     const existing = await this.prisma.client.lead.findUnique({
       where: { workspaceId_email: { workspaceId: actor.workspaceId, email } },
@@ -296,7 +288,7 @@ export class LeadService {
   }
 
   async updateLead(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     leadId: string,
     dto: UpdateLeadDto,
   ): Promise<LeadItem> {
@@ -390,7 +382,7 @@ export class LeadService {
   }
 
   async deleteLead(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     leadId: string,
   ): Promise<{ message: string }> {
     const existing = await this.prisma.client.lead.findUnique({
@@ -440,7 +432,7 @@ export class LeadService {
   }
 
   async importCsv(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     dto: CsvImportDto,
   ): Promise<CsvImportSummary> {
     let parsed;
@@ -573,14 +565,6 @@ export class LeadService {
         continue;
       }
       toInsert.push(candidate.data);
-    }
-
-    if (this.entitlement && toInsert.length > 0) {
-      await this.entitlement.assertWithinLimit(
-        actor.workspaceId,
-        'leads',
-        toInsert.length,
-      );
     }
 
     let importedCount = 0;

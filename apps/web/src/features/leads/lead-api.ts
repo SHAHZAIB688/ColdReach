@@ -48,12 +48,9 @@ function buildLeadsQueryString(params: ListLeadsParams): string {
 
 export const leadApi = {
   listLeads: async (
-    workspaceId: string,
     params: ListLeadsParams,
   ): Promise<PaginatedResponse<LeadItem>> => {
-    const url = getApiUrl(
-      `workspaces/${workspaceId}/leads${buildLeadsQueryString(params)}`,
-    );
+    const url = getApiUrl(`leads${buildLeadsQueryString(params)}`);
     const response = await fetch(url.toString(), { credentials: 'include' });
     const payload = (await response.json().catch(() => null)) as
       | PaginatedResponse<LeadItem>
@@ -68,92 +65,72 @@ export const leadApi = {
     return payload;
   },
 
-  getLead: (workspaceId: string, leadId: string) =>
-    apiFetch<LeadItem>(`workspaces/${workspaceId}/leads/${leadId}`),
+  getLead: (leadId: string) => apiFetch<LeadItem>(`leads/${leadId}`),
 
-  createLead: (workspaceId: string, input: CreateLeadRequest) =>
-    apiFetch<LeadItem>(`workspaces/${workspaceId}/leads`, {
+  createLead: (input: CreateLeadRequest) =>
+    apiFetch<LeadItem>('leads', {
       method: 'POST',
       body: JSON.stringify(input),
     }),
 
-  updateLead: (workspaceId: string, leadId: string, input: UpdateLeadRequest) =>
-    apiFetch<LeadItem>(`workspaces/${workspaceId}/leads/${leadId}`, {
+  updateLead: (leadId: string, input: UpdateLeadRequest) =>
+    apiFetch<LeadItem>(`leads/${leadId}`, {
       method: 'PATCH',
       body: JSON.stringify(input),
     }),
 
-  deleteLead: (workspaceId: string, leadId: string) =>
-    apiFetch<{ message: string }>(`workspaces/${workspaceId}/leads/${leadId}`, {
+  deleteLead: (leadId: string) =>
+    apiFetch<{ message: string }>(`leads/${leadId}`, {
       method: 'DELETE',
     }),
 
-  previewCsv: (workspaceId: string, csvContent: string) =>
-    apiFetch<CsvImportPreviewResponse>(
-      `workspaces/${workspaceId}/leads/import/preview`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ csvContent }),
-      },
-    ),
+  previewCsv: (csvContent: string) =>
+    apiFetch<CsvImportPreviewResponse>('leads/import/preview', {
+      method: 'POST',
+      body: JSON.stringify({ csvContent }),
+    }),
 
-  importCsv: (
-    workspaceId: string,
-    input: {
-      csvContent: string;
-      mapping: Record<string, LeadColumnMappingTarget>;
-      listId?: string;
-    },
-  ) =>
-    apiFetch<CsvImportSummary>(`workspaces/${workspaceId}/leads/import/commit`, {
+  importCsv: (input: {
+    csvContent: string;
+    mapping: Record<string, LeadColumnMappingTarget>;
+    listId?: string;
+  }) =>
+    apiFetch<CsvImportSummary>('leads/import/commit', {
       method: 'POST',
       body: JSON.stringify(input),
     }),
 
-  getExportUrl: (workspaceId: string, params: ListLeadsParams): string =>
-    getApiUrl(
-      `workspaces/${workspaceId}/leads/export${buildLeadsQueryString(params)}`,
-    ).toString(),
+  getExportUrl: (params: ListLeadsParams): string =>
+    getApiUrl(`leads/export${buildLeadsQueryString(params)}`).toString(),
 
-  listLeadLists: (workspaceId: string) =>
-    apiFetch<LeadListItem[]>(`workspaces/${workspaceId}/lead-lists`),
+  listLeadLists: () => apiFetch<LeadListItem[]>('lead-lists'),
 
-  createLeadList: (workspaceId: string, input: CreateLeadListRequest) =>
-    apiFetch<LeadListItem>(`workspaces/${workspaceId}/lead-lists`, {
+  createLeadList: (input: CreateLeadListRequest) =>
+    apiFetch<LeadListItem>('lead-lists', {
       method: 'POST',
       body: JSON.stringify(input),
     }),
 
-  updateLeadList: (
-    workspaceId: string,
-    listId: string,
-    input: UpdateLeadListRequest,
-  ) =>
-    apiFetch<LeadListItem>(`workspaces/${workspaceId}/lead-lists/${listId}`, {
+  updateLeadList: (listId: string, input: UpdateLeadListRequest) =>
+    apiFetch<LeadListItem>(`lead-lists/${listId}`, {
       method: 'PATCH',
       body: JSON.stringify(input),
     }),
 
-  deleteLeadList: (workspaceId: string, listId: string) =>
-    apiFetch<{ message: string }>(`workspaces/${workspaceId}/lead-lists/${listId}`, {
+  deleteLeadList: (listId: string) =>
+    apiFetch<{ message: string }>(`lead-lists/${listId}`, {
       method: 'DELETE',
     }),
 
-  addLeadsToList: (workspaceId: string, listId: string, leadIds: string[]) =>
-    apiFetch<{ addedCount: number }>(
-      `workspaces/${workspaceId}/lead-lists/${listId}/members`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ leadIds }),
-      },
-    ),
+  addLeadsToList: (listId: string, leadIds: string[]) =>
+    apiFetch<{ addedCount: number }>(`lead-lists/${listId}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ leadIds }),
+    }),
 
-  removeLeadsFromList: (workspaceId: string, listId: string, leadIds: string[]) =>
-    apiFetch<{ removedCount: number }>(
-      `workspaces/${workspaceId}/lead-lists/${listId}/members`,
-      {
-        method: 'DELETE',
-        body: JSON.stringify({ leadIds }),
-      },
-    ),
+  removeLeadsFromList: (listId: string, leadIds: string[]) =>
+    apiFetch<{ removedCount: number }>(`lead-lists/${listId}/members`, {
+      method: 'DELETE',
+      body: JSON.stringify({ leadIds }),
+    }),
 };

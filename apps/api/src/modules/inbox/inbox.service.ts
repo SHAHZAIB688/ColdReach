@@ -27,7 +27,7 @@ import { env } from '../../config/env.js';
 import { GmailProviderAdapter } from '../email-accounts/providers/gmail.provider.js';
 import { MicrosoftProviderAdapter } from '../email-accounts/providers/microsoft.provider.js';
 import type { OAuthCredentialsPayload } from '../email-accounts/providers/provider.types.js';
-import type { WorkspaceMembershipContext } from '../workspaces/workspace.decorators.js';
+import type { OwnerContext } from '../owner/owner.decorators.js';
 import {
   InboxSyncProvider,
   type ProviderInboundMessage,
@@ -205,7 +205,7 @@ export class InboxService {
   }
 
   async updateConversation(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     conversationId: string,
     dto: UpdateConversationDto,
   ): Promise<ConversationDetailItem> {
@@ -235,7 +235,7 @@ export class InboxService {
   }
 
   async syncWorkspaceReplies(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     accountId?: string,
   ): Promise<SyncRepliesResponse> {
     const accounts = await this.prisma.client.emailAccount.findMany({

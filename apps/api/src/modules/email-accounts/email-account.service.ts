@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  Optional,
 } from '@nestjs/common';
 import type {
   EmailAccountItem,
@@ -24,8 +23,7 @@ import {
 } from '../../common/crypto/token.util.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import { env } from '../../config/env.js';
-import { EntitlementService } from '../billing/entitlement.service.js';
-import type { WorkspaceMembershipContext } from '../workspaces/workspace.decorators.js';
+import type { OwnerContext } from '../owner/owner.decorators.js';
 import type { CompleteOAuthDto, ConnectSmtpDto } from './email-account.schemas.js';
 import { GmailProviderAdapter } from './providers/gmail.provider.js';
 import { MicrosoftProviderAdapter } from './providers/microsoft.provider.js';
@@ -65,7 +63,6 @@ export class EmailAccountService {
     private readonly gmailAdapter: GmailProviderAdapter,
     private readonly microsoftAdapter: MicrosoftProviderAdapter,
     private readonly smtpAdapter: SmtpProviderAdapter,
-    @Optional() private readonly entitlement?: EntitlementService,
   ) {
     this.encryptionKey = resolveEncryptionKey(
       env.CREDENTIALS_ENCRYPTION_KEY,
@@ -122,7 +119,7 @@ export class EmailAccountService {
   }
 
   async startOAuth(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     provider: 'GMAIL' | 'MICROSOFT',
   ): Promise<StartOAuthResponse> {
     const adapter = this.adapters[provider];
@@ -158,7 +155,7 @@ export class EmailAccountService {
   }
 
   async completeOAuth(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     provider: 'GMAIL' | 'MICROSOFT',
     dto: CompleteOAuthDto,
   ): Promise<EmailAccountItem> {
@@ -211,13 +208,6 @@ export class EmailAccountService {
       this.encryptionKey,
     );
     const emailAddress = normalizeEmail(exchangeResult.accountInfo.emailAddress);
-    if (this.entitlement) {
-      await this.entitlement.assertWithinLimit(
-        actor.workspaceId,
-        'emailAccounts',
-        1,
-      );
-    }
     const expiresAt = exchangeResult.credentials.expiresAt
       ? new Date(exchangeResult.credentials.expiresAt)
       : null;
@@ -278,7 +268,7 @@ export class EmailAccountService {
   }
 
   async connectSmtp(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     dto: ConnectSmtpDto,
   ): Promise<EmailAccountItem> {
     const smtpPayload: SmtpCredentialsPayload = {
@@ -300,13 +290,6 @@ export class EmailAccountService {
 
     const encrypted = encryptJsonCredential(smtpPayload, this.encryptionKey);
     const emailAddress = normalizeEmail(dto.emailAddress);
-    if (this.entitlement) {
-      await this.entitlement.assertWithinLimit(
-        actor.workspaceId,
-        'emailAccounts',
-        1,
-      );
-    }
 
     const account = await this.prisma.client.$transaction(async (tx) => {
       const saved = await tx.emailAccount.upsert({
@@ -363,7 +346,7 @@ export class EmailAccountService {
   }
 
   async testConnection(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     accountId: string,
   ): Promise<TestEmailAccountResponse> {
     const account = await this.prisma.client.emailAccount.findUnique({
@@ -442,7 +425,7 @@ export class EmailAccountService {
   }
 
   async disconnectAccount(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     accountId: string,
   ): Promise<EmailAccountItem> {
     const account = await this.prisma.client.emailAccount.findUnique({
@@ -510,7 +493,7 @@ export class EmailAccountService {
   }
 
   async deleteAccount(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     accountId: string,
   ): Promise<{ message: string }> {
     await this.disconnectAccount(actor, accountId);

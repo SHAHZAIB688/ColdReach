@@ -7,7 +7,6 @@ export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);
 export interface AuthenticatedSession {
   id: string;
   userId: string;
-  activeWorkspaceId: string | null;
   expiresAt: Date;
 }
 

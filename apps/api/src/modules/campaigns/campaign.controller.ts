@@ -20,15 +20,8 @@ import type {
 } from '@coldreach/shared';
 
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
-import {
-  CurrentMembership,
-  WorkspaceRoles,
-  type WorkspaceMembershipContext,
-} from '../workspaces/workspace.decorators.js';
-import {
-  WorkspaceMemberGuard,
-  WorkspaceRolesGuard,
-} from '../workspaces/workspace.guards.js';
+import { CurrentOwner, type OwnerContext } from '../owner/owner.decorators.js';
+import { OwnerAuthGuard } from '../owner/owner.guards.js';
 import {
   createCampaignSchema,
   previewEmailSchema,
@@ -41,160 +34,122 @@ import {
 } from './campaign.schemas.js';
 import { CampaignService } from './campaign.service.js';
 
-@Controller('workspaces/:workspaceId/campaigns')
-@UseGuards(WorkspaceMemberGuard, WorkspaceRolesGuard)
+@Controller('campaigns')
+@UseGuards(OwnerAuthGuard)
 export class CampaignController {
   constructor(private readonly campaignService: CampaignService) {}
 
   @Get()
   async listCampaigns(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
   ): Promise<ApiSuccess<CampaignSummaryItem[]>> {
-    const data = await this.campaignService.listCampaigns(membership.workspaceId);
+    const data = await this.campaignService.listCampaigns(owner.workspaceId);
     return { data };
   }
 
   @Get(':campaignId')
   async getCampaign(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('campaignId') campaignId: string,
   ): Promise<ApiSuccess<CampaignDetailItem>> {
-    const data = await this.campaignService.getCampaign(
-      membership.workspaceId,
-      campaignId,
-    );
+    const data = await this.campaignService.getCampaign(owner.workspaceId, campaignId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @Post()
   async createCampaign(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Body(new ZodValidationPipe(createCampaignSchema)) dto: CreateCampaignDto,
   ): Promise<ApiSuccess<CampaignDetailItem>> {
-    const data = await this.campaignService.createCampaign(membership, dto);
+    const data = await this.campaignService.createCampaign(owner, dto);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @Patch(':campaignId')
   async updateCampaign(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('campaignId') campaignId: string,
     @Body(new ZodValidationPipe(updateCampaignSchema)) dto: UpdateCampaignDto,
   ): Promise<ApiSuccess<CampaignDetailItem>> {
-    const data = await this.campaignService.updateCampaign(
-      membership,
-      campaignId,
-      dto,
-    );
+    const data = await this.campaignService.updateCampaign(owner, campaignId, dto);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @Post(':campaignId/duplicate')
   async duplicateCampaign(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('campaignId') campaignId: string,
   ): Promise<ApiSuccess<CampaignDetailItem>> {
-    const data = await this.campaignService.duplicateCampaign(
-      membership,
-      campaignId,
-    );
+    const data = await this.campaignService.duplicateCampaign(owner, campaignId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @Delete(':campaignId')
   async deleteCampaign(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('campaignId') campaignId: string,
   ): Promise<ApiSuccess<{ message: string }>> {
-    const data = await this.campaignService.deleteCampaign(
-      membership,
-      campaignId,
-    );
+    const data = await this.campaignService.deleteCampaign(owner, campaignId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post(':campaignId/archive')
   async archiveCampaign(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('campaignId') campaignId: string,
   ): Promise<ApiSuccess<CampaignDetailItem>> {
-    const data = await this.campaignService.archiveCampaign(
-      membership,
-      campaignId,
-    );
+    const data = await this.campaignService.archiveCampaign(owner, campaignId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post(':campaignId/pause')
   async pauseCampaign(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('campaignId') campaignId: string,
   ): Promise<ApiSuccess<CampaignDetailItem>> {
-    const data = await this.campaignService.pauseCampaign(
-      membership,
-      campaignId,
-    );
+    const data = await this.campaignService.pauseCampaign(owner, campaignId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post(':campaignId/resume')
   async resumeCampaign(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('campaignId') campaignId: string,
   ): Promise<ApiSuccess<CampaignDetailItem>> {
-    const data = await this.campaignService.resumeCampaign(
-      membership,
-      campaignId,
-    );
+    const data = await this.campaignService.resumeCampaign(owner, campaignId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post(':campaignId/launch')
   async launchCampaign(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('campaignId') campaignId: string,
   ): Promise<ApiSuccess<CampaignLaunchResult>> {
-    const data = await this.campaignService.launchCampaign(
-      membership,
-      campaignId,
-    );
+    const data = await this.campaignService.launchCampaign(owner, campaignId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post('editor/preview')
   async previewEmail(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Body(new ZodValidationPipe(previewEmailSchema)) dto: PreviewEmailDto,
   ): Promise<ApiSuccess<PreviewEmailResponse>> {
-    const data = await this.campaignService.previewEmail(
-      membership.workspaceId,
-      dto,
-    );
+    const data = await this.campaignService.previewEmail(owner.workspaceId, dto);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post('editor/test-send')
   async sendTestEmail(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Body(new ZodValidationPipe(sendTestEmailSchema)) dto: SendTestEmailDto,
   ): Promise<ApiSuccess<EmailJobItem>> {
-    const data = await this.campaignService.sendTestEmail(membership, dto);
+    const data = await this.campaignService.sendTestEmail(owner, dto);
     return { data };
   }
 }

@@ -17,7 +17,7 @@ import type { Queue } from 'bullmq';
 
 import { normalizeEmail } from '../../common/crypto/token.util.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
-import type { WorkspaceMembershipContext } from '../workspaces/workspace.decorators.js';
+import type { OwnerContext } from '../owner/owner.decorators.js';
 import type {
   QueueEmailJobDto,
   UpdateSendingControlsDto,
@@ -76,7 +76,7 @@ export class SendingService {
   }
 
   async queueEmail(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     dto: QueueEmailJobDto,
   ): Promise<EmailJobItem> {
     const toEmail = normalizeEmail(dto.toEmail);
@@ -230,7 +230,7 @@ export class SendingService {
   }
 
   async updateAccountSendingControls(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     accountId: string,
     dto: UpdateSendingControlsDto,
   ) {
@@ -305,7 +305,7 @@ export class SendingService {
   }
 
   async retryDeadLetterJob(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     jobId: string,
   ): Promise<EmailJobItem> {
     const job = await this.prisma.client.emailJob.findUnique({

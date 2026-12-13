@@ -36,18 +36,12 @@ import {
   TabsTrigger,
 } from '@/components/ui';
 import { useAnalyticsDashboard } from '@/features/analytics/use-analytics';
-import { useSession } from '@/features/auth/use-auth';
 import { ApiError } from '@/lib/api-client';
 
 export default function AnalyticsPage() {
-  const { data: session } = useSession();
-  const workspaceId = session?.activeWorkspaceId ?? null;
   const [range, setRange] = useState<AnalyticsDateRange>('7D');
 
-  const { data, isLoading, isError, error } = useAnalyticsDashboard(
-    workspaceId,
-    range,
-  );
+  const { data, isLoading, isError, error } = useAnalyticsDashboard(range);
 
   const maxDaily = Math.max(
     ...(data?.dailyActivity.map((d) =>
@@ -62,7 +56,7 @@ export default function AnalyticsPage() {
         <PageHeader
           icon={<BarChart3 className="h-5 w-5" />}
           title="Analytics"
-          description="Workspace outreach volume, verified deliveries, reply trends, and account health."
+          description="Outreach volume, verified deliveries, reply trends, and account health."
           actions={
             <Tabs
               value={range}
@@ -178,7 +172,7 @@ export default function AnalyticsPage() {
               <CardHeader>
                 <CardTitle>Campaign Comparison</CardTitle>
                 <CardDescription>
-                  Performance across workspace campaigns in the selected window
+                  Performance across campaigns in the selected window
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -188,7 +182,7 @@ export default function AnalyticsPage() {
                       <Megaphone className="h-5 w-5" />
                     </span>
                     <p className="text-sm text-muted-foreground">
-                      No campaigns in this workspace yet.
+                      No campaigns yet.
                     </p>
                   </div>
                 ) : (

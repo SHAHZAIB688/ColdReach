@@ -49,19 +49,17 @@ const WEEKDAYS = [
 export function CampaignWizard({
   open,
   onClose,
-  workspaceId,
   initialCampaign,
 }: {
   open: boolean;
   onClose: () => void;
-  workspaceId: string | null;
   initialCampaign: CampaignDetailItem | null;
 }) {
-  const { data: lists = [] } = useLeadLists(workspaceId);
-  const { data: accounts = [] } = useEmailAccounts(workspaceId);
-  const createCampaign = useCreateCampaign(workspaceId);
-  const updateCampaign = useUpdateCampaign(workspaceId);
-  const launchCampaign = useLaunchCampaign(workspaceId);
+  const { data: lists = [] } = useLeadLists();
+  const { data: accounts = [] } = useEmailAccounts();
+  const createCampaign = useCreateCampaign();
+  const updateCampaign = useUpdateCampaign();
+  const launchCampaign = useLaunchCampaign();
 
   const [stepIdx, setStepIdx] = useState(0);
   const [name, setName] = useState('');
@@ -537,7 +535,6 @@ export function CampaignWizard({
                 </div>
 
                 <EmailEditor
-                  workspaceId={workspaceId}
                   emailAccountId={emailAccountId || null}
                   subject={currentSeqStep.subject}
                   bodyText={currentSeqStep.bodyText}

@@ -8,22 +8,21 @@ import type {
 import { apiFetch } from '@/lib/api-client';
 
 export const verificationApi = {
-  getUsage: (workspaceId: string) =>
-    apiFetch<VerificationUsageSummary>(`workspaces/${workspaceId}/verification/usage`),
+  getUsage: () =>
+    apiFetch<VerificationUsageSummary>('verification/usage'),
 
-  getLeadHistory: (workspaceId: string, leadId: string) =>
+  getLeadHistory: (leadId: string) =>
     apiFetch<EmailVerificationResultItem[]>(
-      `workspaces/${workspaceId}/verification/leads/${leadId}/history`,
+      `verification/leads/${leadId}/history`,
     ),
 
-  verifyLead: (workspaceId: string, leadId: string) =>
-    apiFetch<BulkVerifyLeadsResponse>(
-      `workspaces/${workspaceId}/verification/leads/${leadId}`,
-      { method: 'POST' },
-    ),
+  verifyLead: (leadId: string) =>
+    apiFetch<BulkVerifyLeadsResponse>(`verification/leads/${leadId}`, {
+      method: 'POST',
+    }),
 
-  bulkVerify: (workspaceId: string, input: BulkVerifyLeadsRequest) =>
-    apiFetch<BulkVerifyLeadsResponse>(`workspaces/${workspaceId}/verification/bulk`, {
+  bulkVerify: (input: BulkVerifyLeadsRequest) =>
+    apiFetch<BulkVerifyLeadsResponse>('verification/bulk', {
       method: 'POST',
       body: JSON.stringify(input),
     }),

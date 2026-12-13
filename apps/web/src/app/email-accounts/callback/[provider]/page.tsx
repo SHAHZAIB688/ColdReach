@@ -7,7 +7,6 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 
 import { AppShell } from '@/components/app-shell';
 import { Button, Card } from '@/components/ui';
-import { useSession } from '@/features/auth/use-auth';
 import { useCompleteOAuth } from '@/features/email-accounts/use-email-accounts';
 import { ApiError } from '@/lib/api-client';
 
@@ -15,14 +14,12 @@ function OAuthCallbackHandler() {
   const params = useParams<{ provider: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { data: session } = useSession();
-  const workspaceId = session?.activeWorkspaceId ?? null;
-  const completeOAuth = useCompleteOAuth(workspaceId);
+  const completeOAuth = useCompleteOAuth();
   const startedRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (startedRef.current || !workspaceId) return;
+    if (startedRef.current) return;
 
     const code = searchParams.get('code');
     const state = searchParams.get('state');
@@ -59,7 +56,7 @@ function OAuthCallbackHandler() {
             : 'Unable to complete OAuth connection.',
         );
       });
-  }, [workspaceId, params.provider, searchParams, completeOAuth, router]);
+  }, [params.provider, searchParams, completeOAuth, router]);
 
   return (
     <Card className="motion-pop mx-auto flex max-w-md flex-col items-center gap-4 text-center">

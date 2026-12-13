@@ -1,5 +1,5 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   QUEUE_NAMES,
   type BulkVerifyLeadsResponse,
@@ -11,8 +11,7 @@ import {
 import type { Queue } from 'bullmq';
 
 import { PrismaService } from '../../common/prisma/prisma.service.js';
-import { EntitlementService } from '../billing/entitlement.service.js';
-import type { WorkspaceMembershipContext } from '../workspaces/workspace.decorators.js';
+import type { OwnerContext } from '../owner/owner.decorators.js';
 import type { BulkVerifyLeadsDto } from './verification.schemas.js';
 
 const VERIFICATION_DISCLAIMER =
@@ -24,11 +23,10 @@ export class VerificationService {
     private readonly prisma: PrismaService,
     @InjectQueue(QUEUE_NAMES.EMAIL_VERIFICATION)
     private readonly verificationQueue: Queue<EmailVerificationJobPayload>,
-    @Optional() private readonly entitlement?: EntitlementService,
   ) {}
 
   async verifyLead(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     leadId: string,
   ): Promise<BulkVerifyLeadsResponse> {
     const lead = await this.prisma.client.lead.findUnique({
@@ -42,7 +40,7 @@ export class VerificationService {
   }
 
   async bulkVerifyLeads(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     dto: BulkVerifyLeadsDto,
   ): Promise<BulkVerifyLeadsResponse> {
     const uniqueIds = Array.from(new Set(dto.leadIds));
@@ -69,14 +67,6 @@ export class VerificationService {
     const skippedCount = uniqueIds.length - eligible.length;
     if (eligible.length === 0) {
       return { queuedCount: 0, skippedCount, leadIds: [] };
-    }
-
-    if (this.entitlement) {
-      await this.entitlement.assertWithinLimit(
-        actor.workspaceId,
-        'verificationCredits',
-        eligible.length,
-      );
     }
 
     const eligibleIds = eligible.map((l) => l.id);

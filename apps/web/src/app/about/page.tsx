@@ -40,7 +40,7 @@ export default function AboutPage() {
           <Link href="/features">
             <Button variant="secondary">View features</Button>
           </Link>
-          <Link href="/signup">
+          <Link href="/login">
             <Button>Start Free</Button>
           </Link>
         </div>

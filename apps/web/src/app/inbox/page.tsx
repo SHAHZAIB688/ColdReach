@@ -27,7 +27,6 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui';
-import { useSession } from '@/features/auth/use-auth';
 import {
   useConversationDetail,
   useConversations,
@@ -38,15 +37,7 @@ import { ApiError } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 
 export default function InboxPage() {
-  const { data: session } = useSession();
-  const activeWorkspace = session?.workspaces.find(
-    (w) => w.id === session.activeWorkspaceId,
-  );
-  const workspaceId = activeWorkspace?.id ?? null;
-  const canEdit =
-    activeWorkspace?.role === 'OWNER' ||
-    activeWorkspace?.role === 'ADMIN' ||
-    activeWorkspace?.role === 'MEMBER';
+  const canEdit = true;
 
   const [statusFilter, setStatusFilter] = useState<ConversationStatus | ''>('');
   const [readFilter, setReadFilter] = useState<'true' | 'false' | ''>('');
@@ -60,7 +51,7 @@ export default function InboxPage() {
     isLoading,
     isError,
     error,
-  } = useConversations(workspaceId, {
+  } = useConversations({
     ...(statusFilter ? { status: statusFilter } : {}),
     ...(readFilter ? { isRead: readFilter } : {}),
     ...(search ? { search } : {}),
@@ -71,12 +62,9 @@ export default function InboxPage() {
       ? selectedId
       : conversations[0]?.id ?? null;
 
-  const { data: detail } = useConversationDetail(
-    workspaceId,
-    activeConversationId,
-  );
-  const updateConversation = useUpdateConversation(workspaceId);
-  const syncReplies = useSyncReplies(workspaceId);
+  const { data: detail } = useConversationDetail(activeConversationId);
+  const updateConversation = useUpdateConversation();
+  const syncReplies = useSyncReplies();
 
   const handleSelectConversation = async (id: string, isRead: boolean) => {
     setSelectedId(id);
@@ -122,7 +110,7 @@ export default function InboxPage() {
               <Button
                 variant="secondary"
                 onClick={() => void handleSync()}
-                disabled={!workspaceId || syncReplies.isPending}
+                disabled={syncReplies.isPending}
               >
                 <RefreshCw
                   className={cn(

@@ -5,22 +5,21 @@ import type { CompleteOAuthRequest, ConnectSmtpRequest } from '@coldreach/shared
 
 import { emailAccountApi } from './email-account-api';
 
-export function useEmailAccounts(workspaceId: string | null) {
+export function useEmailAccounts() {
   return useQuery({
-    queryKey: ['workspaces', workspaceId, 'email-accounts'],
-    queryFn: () => emailAccountApi.listAccounts(workspaceId!),
-    enabled: Boolean(workspaceId),
+    queryKey: ['email-accounts'],
+    queryFn: () => emailAccountApi.listAccounts(),
   });
 }
 
-export function useStartOAuth(workspaceId: string | null) {
+export function useStartOAuth() {
   return useMutation({
     mutationFn: (provider: 'GMAIL' | 'MICROSOFT') =>
-      emailAccountApi.startOAuth(workspaceId!, provider),
+      emailAccountApi.startOAuth(provider),
   });
 }
 
-export function useCompleteOAuth(workspaceId: string | null) {
+export function useCompleteOAuth() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -29,62 +28,62 @@ export function useCompleteOAuth(workspaceId: string | null) {
     }: {
       provider: 'GMAIL' | 'MICROSOFT';
       input: CompleteOAuthRequest;
-    }) => emailAccountApi.completeOAuth(workspaceId!, provider, input),
+    }) => emailAccountApi.completeOAuth(provider, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'email-accounts'],
+        queryKey: ['email-accounts'],
       });
     },
   });
 }
 
-export function useConnectSmtp(workspaceId: string | null) {
+export function useConnectSmtp() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: ConnectSmtpRequest) =>
-      emailAccountApi.connectSmtp(workspaceId!, input),
+      emailAccountApi.connectSmtp(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'email-accounts'],
+        queryKey: ['email-accounts'],
       });
     },
   });
 }
 
-export function useTestEmailAccount(workspaceId: string | null) {
+export function useTestEmailAccount() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (accountId: string) =>
-      emailAccountApi.testConnection(workspaceId!, accountId),
+      emailAccountApi.testConnection(accountId),
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'email-accounts'],
+        queryKey: ['email-accounts'],
       });
     },
   });
 }
 
-export function useDisconnectEmailAccount(workspaceId: string | null) {
+export function useDisconnectEmailAccount() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (accountId: string) =>
-      emailAccountApi.disconnectAccount(workspaceId!, accountId),
+      emailAccountApi.disconnectAccount(accountId),
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'email-accounts'],
+        queryKey: ['email-accounts'],
       });
     },
   });
 }
 
-export function useDeleteEmailAccount(workspaceId: string | null) {
+export function useDeleteEmailAccount() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (accountId: string) =>
-      emailAccountApi.deleteAccount(workspaceId!, accountId),
+      emailAccountApi.deleteAccount(accountId),
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'email-accounts'],
+        queryKey: ['email-accounts'],
       });
     },
   });

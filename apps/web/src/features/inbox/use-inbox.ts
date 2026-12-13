@@ -5,29 +5,22 @@ import type { UpdateConversationRequest } from '@coldreach/shared';
 
 import { inboxApi, type ListConversationsParams } from './inbox-api';
 
-export function useConversations(
-  workspaceId: string | null,
-  params: ListConversationsParams,
-) {
+export function useConversations(params: ListConversationsParams) {
   return useQuery({
-    queryKey: ['workspaces', workspaceId, 'inbox', 'conversations', params],
-    queryFn: () => inboxApi.listConversations(workspaceId!, params),
-    enabled: Boolean(workspaceId),
+    queryKey: ['conversations', params],
+    queryFn: () => inboxApi.listConversations(params),
   });
 }
 
-export function useConversationDetail(
-  workspaceId: string | null,
-  conversationId: string | null,
-) {
+export function useConversationDetail(conversationId: string | null) {
   return useQuery({
-    queryKey: ['workspaces', workspaceId, 'inbox', 'conversation', conversationId],
-    queryFn: () => inboxApi.getConversation(workspaceId!, conversationId!),
-    enabled: Boolean(workspaceId) && Boolean(conversationId),
+    queryKey: ['conversation', conversationId],
+    queryFn: () => inboxApi.getConversation(conversationId!),
+    enabled: Boolean(conversationId),
   });
 }
 
-export function useUpdateConversation(workspaceId: string | null) {
+export function useUpdateConversation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -36,31 +29,25 @@ export function useUpdateConversation(workspaceId: string | null) {
     }: {
       conversationId: string;
       input: UpdateConversationRequest;
-    }) => inboxApi.updateConversation(workspaceId!, conversationId, input),
+    }) => inboxApi.updateConversation(conversationId, input),
     onSuccess: (_data, vars) => {
       void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'inbox', 'conversations'],
+        queryKey: ['conversations'],
       });
       void queryClient.invalidateQueries({
-        queryKey: [
-          'workspaces',
-          workspaceId,
-          'inbox',
-          'conversation',
-          vars.conversationId,
-        ],
+        queryKey: ['conversation', vars.conversationId],
       });
     },
   });
 }
 
-export function useSyncReplies(workspaceId: string | null) {
+export function useSyncReplies() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => inboxApi.syncAll(workspaceId!),
+    mutationFn: () => inboxApi.syncAll(),
     onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'inbox'],
+        queryKey: ['conversations'],
       });
     },
   });

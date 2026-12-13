@@ -35,8 +35,8 @@ and infrastructure boundaries, not a second home for feature logic.
 ## Backend module plan
 
 The API uses NestJS feature modules under `apps/api/src/modules`. Planned modules:
-Authentication, Users, Workspaces, Leads, Lead Lists, Email Accounts, Campaigns,
-Sequences, Email Sending, Email Verification, Inbox, Analytics, Billing, and
+Authentication, Users, Leads, Lead Lists, Email Accounts, Campaigns,
+Sequences, Email Sending, Email Verification, Inbox, Analytics, and
 Webhooks. Each module should own its controller, application services, DTO/schema
 validation, and persistence interactions. Domain modules should depend on explicit
 providers rather than importing one another's internals.
@@ -67,12 +67,12 @@ Queue names, producers, processors, concurrency, retry policies, and dead-letter
 handling will be designed with the relevant feature phases. The foundation does
 not register queues or perform background work.
 
-## Persistence and tenancy
+## Persistence and data scoping
 
 `packages/database` owns the Prisma schema, migrations, generated client, and
 PostgreSQL adapter. Prisma 7's configuration supplies the connection URL.
-Tenant-owned models include a required workspace ID and use compound foreign keys
-to prevent cross-workspace references. See [DATABASE.md](DATABASE.md) for the
+Workspace-owned models include a required workspace ID and use compound foreign keys
+to keep references consistent. See [DATABASE.md](DATABASE.md) for the
 relationship, deletion, encryption, and migration details.
 
 ## Configuration and quality

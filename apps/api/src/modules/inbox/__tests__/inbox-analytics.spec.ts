@@ -9,23 +9,15 @@ import type { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { AnalyticsService } from '../../analytics/analytics.service.js';
 import { GmailProviderAdapter } from '../../email-accounts/providers/gmail.provider.js';
 import { MicrosoftProviderAdapter } from '../../email-accounts/providers/microsoft.provider.js';
-import type { WorkspaceMembershipContext } from '../../workspaces/workspace.decorators.js';
+import type { OwnerContext } from '../../owner/owner.decorators.js';
 import { InboxSyncProvider } from '../inbox-sync.provider.js';
 import { InboxService } from '../inbox.service.js';
 
-function createActor(): WorkspaceMembershipContext {
+function createActor(): OwnerContext {
   return {
     id: 'mem-1',
     workspaceId: 'ws-1',
     userId: 'user-1',
-    role: 'OWNER',
-    workspace: {
-      id: 'ws-1',
-      name: 'Test Workspace',
-      slug: 'test-workspace',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
   };
 }
 
@@ -105,7 +97,7 @@ describe('InboxService webhook idempotency, reply matching, and SMTP guard', () 
 
   it('matches inbound replies to lead & campaign, creates unread conversation, and stops follow-ups', async () => {
     const storedMessages = new Set<string>();
-    let createdConversation: Record<string, unknown> | null = null;
+    let createdConversation!: Record<string, unknown> | null;
     let leadStatusAfter: string | undefined;
     let campaignLeadStatusAfter: string | undefined;
     let cancelledJobs = 0;

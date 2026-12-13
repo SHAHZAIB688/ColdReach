@@ -13,7 +13,6 @@ import { cn } from '@/lib/utils';
 const links = [
   { href: '/features', label: 'Features' },
   { href: '/how-it-works', label: 'How It Works' },
-  { href: '/pricing', label: 'Pricing' },
   { href: '/about', label: 'About' },
 ];
 
@@ -23,7 +22,7 @@ export function SiteHeader() {
   const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const signedIn = Boolean(session);
-  const appHref = session && session.workspaces.length === 0 ? '/workspaces/new' : '/dashboard';
+  const appHref = '/dashboard';
 
   useEffect(() => {
     const onResize = () => {
@@ -86,7 +85,7 @@ export function SiteHeader() {
                   Login
                 </Button>
               </Link>
-              <Link href="/signup">
+              <Link href="/login">
                 <Button className="m-cta">Get Started</Button>
               </Link>
             </>
@@ -143,7 +142,7 @@ export function SiteHeader() {
                     Login
                   </Button>
                 </Link>
-                <Link href="/signup" onClick={() => setOpen(false)}>
+                <Link href="/login" onClick={() => setOpen(false)}>
                   <Button className="m-cta w-full">Get Started</Button>
                 </Link>
               </div>

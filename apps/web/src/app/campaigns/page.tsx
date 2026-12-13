@@ -34,7 +34,6 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui';
-import { useSession } from '@/features/auth/use-auth';
 import { campaignApi } from '@/features/campaigns/campaign-api';
 import { CampaignWizard } from '@/features/campaigns/campaign-wizard';
 import {
@@ -61,23 +60,14 @@ const statusVariant: Record<
 };
 
 export default function CampaignsPage() {
-  const { data: session } = useSession();
-  const activeWorkspace = session?.workspaces.find(
-    (w) => w.id === session.activeWorkspaceId,
-  );
-  const workspaceId = activeWorkspace?.id ?? null;
-  const canEdit =
-    activeWorkspace?.role === 'OWNER' ||
-    activeWorkspace?.role === 'ADMIN' ||
-    activeWorkspace?.role === 'MEMBER';
+  const canEdit = true;
 
-  const { data: campaigns = [], isLoading, isError, error } =
-    useCampaigns(workspaceId);
-  const duplicateCampaign = useDuplicateCampaign(workspaceId);
-  const pauseCampaign = usePauseCampaign(workspaceId);
-  const resumeCampaign = useResumeCampaign(workspaceId);
-  const archiveCampaign = useArchiveCampaign(workspaceId);
-  const deleteCampaign = useDeleteCampaign(workspaceId);
+  const { data: campaigns = [], isLoading, isError, error } = useCampaigns();
+  const duplicateCampaign = useDuplicateCampaign();
+  const pauseCampaign = usePauseCampaign();
+  const resumeCampaign = useResumeCampaign();
+  const archiveCampaign = useArchiveCampaign();
+  const deleteCampaign = useDeleteCampaign();
 
   const [tab, setTab] = useState('ALL');
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -90,10 +80,9 @@ export default function CampaignsPage() {
   );
 
   const handleEdit = async (campaignId: string) => {
-    if (!workspaceId) return;
     setActionError(null);
     try {
-      const detail = await campaignApi.getCampaign(workspaceId, campaignId);
+      const detail = await campaignApi.getCampaign(campaignId);
       setEditingCampaign(detail);
       setWizardOpen(true);
     } catch (err) {
@@ -117,7 +106,6 @@ export default function CampaignsPage() {
                   setEditingCampaign(null);
                   setWizardOpen(true);
                 }}
-                disabled={!workspaceId}
               >
                 <Plus className="h-4 w-4" />
                 New campaign
@@ -306,7 +294,6 @@ export default function CampaignsPage() {
       <CampaignWizard
         open={wizardOpen}
         onClose={() => setWizardOpen(false)}
-        workspaceId={workspaceId}
         initialCampaign={editingCampaign}
       />
     </AppShell>

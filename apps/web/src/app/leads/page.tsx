@@ -38,7 +38,6 @@ import {
   TableRow,
   TableSkeleton,
 } from '@/components/ui';
-import { useSession } from '@/features/auth/use-auth';
 import { CsvImportWizard } from '@/features/leads/csv-import-wizard';
 import { leadApi } from '@/features/leads/lead-api';
 import { LeadDetailPanel } from '@/features/leads/lead-detail-panel';
@@ -75,15 +74,7 @@ const verificationVariant: Record<
 function LeadsPageContent() {
   const searchParams = useSearchParams();
   const queryFromUrl = searchParams.get('q') ?? '';
-  const { data: session } = useSession();
-  const activeWorkspace = session?.workspaces.find(
-    (w) => w.id === session.activeWorkspaceId,
-  );
-  const workspaceId = activeWorkspace?.id ?? null;
-  const canEdit =
-    activeWorkspace?.role === 'OWNER' ||
-    activeWorkspace?.role === 'ADMIN' ||
-    activeWorkspace?.role === 'MEMBER';
+  const canEdit = true;
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState(queryFromUrl);
@@ -115,14 +106,11 @@ function LeadsPageContent() {
     sortOrder,
   };
 
-  const { data: leadsPage, isLoading, isError, error } = useLeads(
-    workspaceId,
-    queryParams,
-  );
-  const { data: lists = [] } = useLeadLists(workspaceId);
-  const { data: verificationUsage } = useVerificationUsage(workspaceId);
-  const addLeadsToList = useAddLeadsToList(workspaceId);
-  const bulkVerify = useBulkVerifyLeads(workspaceId);
+  const { data: leadsPage, isLoading, isError, error } = useLeads(queryParams);
+  const { data: lists = [] } = useLeadLists();
+  const { data: verificationUsage } = useVerificationUsage();
+  const addLeadsToList = useAddLeadsToList();
+  const bulkVerify = useBulkVerifyLeads();
   const [verifyFeedback, setVerifyFeedback] = useState<string | null>(null);
 
   useEffect(() => {
@@ -168,8 +156,7 @@ function LeadsPageContent() {
   };
 
   const handleExport = () => {
-    if (!workspaceId) return;
-    const url = leadApi.getExportUrl(workspaceId, queryParams);
+    const url = leadApi.getExportUrl(queryParams);
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
@@ -178,25 +165,17 @@ function LeadsPageContent() {
       <div className="space-y-6">
         <PageHeader
           title="Leads"
-          description="Manage workspace prospects, tags, verification status, and CSV imports."
+          description="Manage prospects, tags, verification status, and CSV imports."
           icon={<Users className="h-5 w-5" />}
           actions={
             <>
-              <Button
-                variant="secondary"
-                onClick={handleExport}
-                disabled={!workspaceId}
-              >
+              <Button variant="secondary" onClick={handleExport}>
                 <Download className="h-4 w-4" />
                 Export CSV
               </Button>
               {canEdit && (
                 <>
-                  <Button
-                    variant="secondary"
-                    onClick={() => setImportOpen(true)}
-                    disabled={!workspaceId}
-                  >
+                  <Button variant="secondary" onClick={() => setImportOpen(true)}>
                     <Upload className="h-4 w-4" />
                     Import CSV
                   </Button>
@@ -205,7 +184,6 @@ function LeadsPageContent() {
                       setEditingLead(null);
                       setFormOpen(true);
                     }}
-                    disabled={!workspaceId}
                   >
                     <Plus className="h-4 w-4" />
                     Add lead
@@ -550,7 +528,6 @@ function LeadsPageContent() {
 
       <LeadDetailPanel
         lead={activeDetailLead}
-        workspaceId={workspaceId}
         lists={lists}
         canEdit={canEdit}
         onClose={() => setDetailLeadId(null)}
@@ -563,7 +540,6 @@ function LeadsPageContent() {
       <LeadFormDialog
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        workspaceId={workspaceId}
         lead={editingLead}
         lists={lists}
       />
@@ -571,7 +547,6 @@ function LeadsPageContent() {
       <CsvImportWizard
         open={importOpen}
         onClose={() => setImportOpen(false)}
-        workspaceId={workspaceId}
         lists={lists}
       />
     </AppShell>

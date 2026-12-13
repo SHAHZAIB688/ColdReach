@@ -7,10 +7,8 @@ export interface AuthUser {
   createdAt: string;
 }
 
-export interface RegisterRequest {
-  email: string;
-  password: string;
-  name?: string;
+export interface AuthSessionResponse {
+  user: AuthUser;
 }
 
 export interface LoginRequest {

@@ -25,7 +25,6 @@ import {
   MetricCardSkeleton,
   Textarea,
 } from '@/components/ui';
-import { useSession } from '@/features/auth/use-auth';
 import {
   useCreateLeadList,
   useDeleteLeadList,
@@ -35,20 +34,12 @@ import {
 import { ApiError } from '@/lib/api-client';
 
 export default function LeadListsPage() {
-  const { data: session } = useSession();
-  const activeWorkspace = session?.workspaces.find(
-    (w) => w.id === session.activeWorkspaceId,
-  );
-  const workspaceId = activeWorkspace?.id ?? null;
-  const canEdit =
-    activeWorkspace?.role === 'OWNER' ||
-    activeWorkspace?.role === 'ADMIN' ||
-    activeWorkspace?.role === 'MEMBER';
+  const canEdit = true;
 
-  const { data: lists = [], isLoading, isError, error } = useLeadLists(workspaceId);
-  const createList = useCreateLeadList(workspaceId);
-  const updateList = useUpdateLeadList(workspaceId);
-  const deleteList = useDeleteLeadList(workspaceId);
+  const { data: lists = [], isLoading, isError, error } = useLeadLists();
+  const createList = useCreateLeadList();
+  const updateList = useUpdateLeadList();
+  const deleteList = useDeleteLeadList();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingList, setEditingList] = useState<LeadListItem | null>(null);
@@ -103,11 +94,11 @@ export default function LeadListsPage() {
       <div className="space-y-6">
         <PageHeader
           title="Lead Lists"
-          description="Organize workspace prospects into reusable outreach segments."
+          description="Organize prospects into reusable outreach segments."
           icon={<ListFilter className="h-5 w-5" />}
           actions={
             canEdit && (
-              <Button onClick={openCreate} disabled={!workspaceId}>
+              <Button onClick={openCreate}>
                 <Plus className="h-4 w-4" />
                 New list
               </Button>
@@ -207,7 +198,7 @@ export default function LeadListsPage() {
           open={dialogOpen}
           onClose={() => setDialogOpen(false)}
           title={editingList ? 'Edit Lead List' : 'Create Lead List'}
-          description="Group workspace leads into targeted segments."
+          description="Group leads into targeted segments."
         >
           <div className="space-y-4">
             {formError && (
@@ -230,7 +221,7 @@ export default function LeadListsPage() {
             <FormField
               label="Description"
               htmlFor="list-desc"
-              hint="Optional context to help teammates understand this segment."
+              hint="Optional context about this segment."
             >
               <Textarea
                 id="list-desc"

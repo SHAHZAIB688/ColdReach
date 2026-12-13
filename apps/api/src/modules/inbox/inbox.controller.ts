@@ -19,15 +19,8 @@ import type {
 } from '@coldreach/shared';
 
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
-import {
-  CurrentMembership,
-  WorkspaceRoles,
-  type WorkspaceMembershipContext,
-} from '../workspaces/workspace.decorators.js';
-import {
-  WorkspaceMemberGuard,
-  WorkspaceRolesGuard,
-} from '../workspaces/workspace.guards.js';
+import { CurrentOwner, type OwnerContext } from '../owner/owner.decorators.js';
+import { OwnerAuthGuard } from '../owner/owner.guards.js';
 import {
   listConversationsQuerySchema,
   updateConversationSchema,
@@ -38,87 +31,74 @@ import {
 } from './inbox.schemas.js';
 import { InboxService } from './inbox.service.js';
 
-@Controller('workspaces/:workspaceId/inbox')
-@UseGuards(WorkspaceMemberGuard, WorkspaceRolesGuard)
+@Controller('inbox')
+@UseGuards(OwnerAuthGuard)
 export class InboxController {
   constructor(private readonly inboxService: InboxService) {}
 
   @Get('conversations')
   async listConversations(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Query(new ZodValidationPipe(listConversationsQuerySchema))
     query: ListConversationsQueryDto,
   ): Promise<ApiSuccess<ConversationListItem[]>> {
-    const data = await this.inboxService.listConversations(
-      membership.workspaceId,
-      query,
-    );
+    const data = await this.inboxService.listConversations(owner.workspaceId, query);
     return { data };
   }
 
   @Get('conversations/:conversationId')
   async getConversation(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('conversationId') conversationId: string,
   ): Promise<ApiSuccess<ConversationDetailItem>> {
     const data = await this.inboxService.getConversation(
-      membership.workspaceId,
+      owner.workspaceId,
       conversationId,
     );
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @Patch('conversations/:conversationId')
   async updateConversation(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('conversationId') conversationId: string,
     @Body(new ZodValidationPipe(updateConversationSchema))
     dto: UpdateConversationDto,
   ): Promise<ApiSuccess<ConversationDetailItem>> {
     const data = await this.inboxService.updateConversation(
-      membership,
+      owner,
       conversationId,
       dto,
     );
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post('sync')
   async syncAll(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
   ): Promise<ApiSuccess<SyncRepliesResponse>> {
-    const data = await this.inboxService.syncWorkspaceReplies(membership);
+    const data = await this.inboxService.syncWorkspaceReplies(owner);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post('sync/:accountId')
   async syncAccount(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('accountId') accountId: string,
   ): Promise<ApiSuccess<SyncRepliesResponse>> {
-    const data = await this.inboxService.syncWorkspaceReplies(
-      membership,
-      accountId,
-    );
+    const data = await this.inboxService.syncWorkspaceReplies(owner, accountId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post('webhooks/events')
   async ingestWebhook(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Body(new ZodValidationPipe(webhookEventSchema)) dto: WebhookEventDto,
   ): Promise<ApiSuccess<ProviderWebhookEventResponse>> {
-    const data = await this.inboxService.ingestWebhookEvent(
-      membership.workspaceId,
-      dto,
-    );
+    const data = await this.inboxService.ingestWebhookEvent(owner.workspaceId, dto);
     return { data };
   }
 }

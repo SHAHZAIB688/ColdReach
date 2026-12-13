@@ -46,16 +46,14 @@ const STEP_LABELS = ['Upload file', 'Map columns', 'Review results'];
 export function CsvImportWizard({
   open,
   onClose,
-  workspaceId,
   lists,
 }: {
   open: boolean;
   onClose: () => void;
-  workspaceId: string | null;
   lists: LeadListItem[];
 }) {
-  const previewCsv = usePreviewCsv(workspaceId);
-  const importCsv = useImportCsv(workspaceId);
+  const previewCsv = usePreviewCsv();
+  const importCsv = useImportCsv();
 
   const [csvContent, setCsvContent] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);

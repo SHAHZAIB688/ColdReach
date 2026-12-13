@@ -3,7 +3,6 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  Optional,
 } from '@nestjs/common';
 import type { Prisma } from '@coldreach/database';
 import {
@@ -21,9 +20,8 @@ import {
 import type { Queue } from 'bullmq';
 
 import { PrismaService } from '../../common/prisma/prisma.service.js';
-import { EntitlementService } from '../billing/entitlement.service.js';
 import { SendingService } from '../sending/sending.service.js';
-import type { WorkspaceMembershipContext } from '../workspaces/workspace.decorators.js';
+import type { OwnerContext } from '../owner/owner.decorators.js';
 import type {
   CreateCampaignDto,
   PreviewEmailDto,
@@ -87,7 +85,6 @@ export class CampaignService {
     private readonly emailSendingQueue: Queue<EmailSendJobPayload>,
     @InjectQueue(QUEUE_NAMES.SCHEDULED_EMAILS)
     private readonly scheduledEmailsQueue: Queue<ScheduledEmailJobPayload>,
-    @Optional() private readonly entitlement?: EntitlementService,
   ) {}
 
   private mapSummary(
@@ -253,7 +250,7 @@ export class CampaignService {
   }
 
   async createCampaign(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     dto: CreateCampaignDto,
   ): Promise<CampaignDetailItem> {
     await this.validateWorkspaceReferences(
@@ -324,7 +321,7 @@ export class CampaignService {
   }
 
   async updateCampaign(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     campaignId: string,
     dto: UpdateCampaignDto,
   ): Promise<CampaignDetailItem> {
@@ -408,7 +405,7 @@ export class CampaignService {
   }
 
   async duplicateCampaign(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     campaignId: string,
   ): Promise<CampaignDetailItem> {
     const source = await this.getCampaign(actor.workspaceId, campaignId);
@@ -433,7 +430,7 @@ export class CampaignService {
   }
 
   async deleteCampaign(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     campaignId: string,
   ): Promise<{ message: string }> {
     const existing = await this.prisma.client.campaign.findUnique({
@@ -464,7 +461,7 @@ export class CampaignService {
   }
 
   async archiveCampaign(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     campaignId: string,
   ): Promise<CampaignDetailItem> {
     const existing = await this.prisma.client.campaign.findUnique({
@@ -494,7 +491,7 @@ export class CampaignService {
   }
 
   async pauseCampaign(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     campaignId: string,
   ): Promise<CampaignDetailItem> {
     const campaign = await this.prisma.client.campaign.findUnique({
@@ -503,13 +500,6 @@ export class CampaignService {
     });
     if (!campaign) {
       throw new NotFoundException('Campaign not found.');
-    }
-    if (this.entitlement) {
-      await this.entitlement.assertWithinLimit(
-        actor.workspaceId,
-        'activeCampaigns',
-        1,
-      );
     }
 
     await this.prisma.client.$transaction([
@@ -541,7 +531,7 @@ export class CampaignService {
   }
 
   async resumeCampaign(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     campaignId: string,
   ): Promise<CampaignDetailItem> {
     const campaign = await this.prisma.client.campaign.findUnique({
@@ -562,13 +552,6 @@ export class CampaignService {
     });
     if (!campaign) {
       throw new NotFoundException('Campaign not found.');
-    }
-    if (this.entitlement) {
-      await this.entitlement.assertWithinLimit(
-        actor.workspaceId,
-        'activeCampaigns',
-        1,
-      );
     }
     if (campaign.status !== 'PAUSED') {
       throw new BadRequestException('Only paused campaigns can be resumed.');
@@ -706,7 +689,7 @@ export class CampaignService {
   }
 
   async launchCampaign(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     campaignId: string,
   ): Promise<CampaignLaunchResult> {
     const campaign = await this.prisma.client.campaign.findUnique({
@@ -731,13 +714,6 @@ export class CampaignService {
 
     if (!campaign) {
       throw new NotFoundException('Campaign not found.');
-    }
-    if (this.entitlement) {
-      await this.entitlement.assertWithinLimit(
-        actor.workspaceId,
-        'activeCampaigns',
-        1,
-      );
     }
     if (!campaign.leadListId) {
       throw new BadRequestException('Select a lead list before launching.');
@@ -998,7 +974,7 @@ export class CampaignService {
   }
 
   async sendTestEmail(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     dto: SendTestEmailDto,
   ): Promise<EmailJobItem> {
     const context: PersonalizationContext = {

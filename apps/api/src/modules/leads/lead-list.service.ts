@@ -7,7 +7,7 @@ import {
 import type { LeadListItem } from '@coldreach/shared';
 
 import { PrismaService } from '../../common/prisma/prisma.service.js';
-import type { WorkspaceMembershipContext } from '../workspaces/workspace.decorators.js';
+import type { OwnerContext } from '../owner/owner.decorators.js';
 import type { CreateLeadListDto, UpdateLeadListDto } from './lead.schemas.js';
 
 @Injectable()
@@ -43,7 +43,7 @@ export class LeadListService {
   }
 
   async createLeadList(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     dto: CreateLeadListDto,
   ): Promise<LeadListItem> {
     const existing = await this.prisma.client.leadList.findUnique({
@@ -96,7 +96,7 @@ export class LeadListService {
   }
 
   async updateLeadList(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     listId: string,
     dto: UpdateLeadListDto,
   ): Promise<LeadListItem> {
@@ -150,7 +150,7 @@ export class LeadListService {
   }
 
   async deleteLeadList(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     listId: string,
   ): Promise<{ message: string }> {
     const existing = await this.prisma.client.leadList.findUnique({
@@ -182,7 +182,7 @@ export class LeadListService {
   }
 
   async addLeadsToList(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     listId: string,
     leadIds: string[],
   ): Promise<{ addedCount: number }> {
@@ -220,7 +220,7 @@ export class LeadListService {
   }
 
   async removeLeadsFromList(
-    actor: WorkspaceMembershipContext,
+    actor: OwnerContext,
     listId: string,
     leadIds: string[],
   ): Promise<{ removedCount: number }> {

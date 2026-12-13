@@ -1,89 +1,174 @@
 'use client';
 
-import { Building2, ChevronRight, Settings, UserCog } from 'lucide-react';
-import Link from 'next/link';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Settings, UserRound } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 
 import { AppShell } from '@/components/app-shell';
 import { PageHeader } from '@/components/page-header';
-import { Badge } from '@/components/ui';
-import { useSession } from '@/features/auth/use-auth';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  FormField,
+  Input,
+} from '@/components/ui';
+import { useSession, useUpdateAccount } from '@/features/auth/use-auth';
+import { ApiError } from '@/lib/api-client';
 
-export default function SettingsHubPage() {
-  const { data: session } = useSession();
-  const activeWorkspace = session?.workspaces.find(
-    (w) => w.id === session.activeWorkspaceId,
+const settingsFormSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Name is required.').max(120),
+    currentPassword: z.string().optional(),
+    newPassword: z.string().optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.newPassword && data.newPassword.length > 0) {
+        return data.newPassword.length >= 8 && Boolean(data.currentPassword);
+      }
+      return true;
+    },
+    {
+      message: 'Provide your current password and at least 8 characters for the new password.',
+      path: ['newPassword'],
+    },
   );
+
+type SettingsFormValues = z.infer<typeof settingsFormSchema>;
+
+export default function SettingsPage() {
+  const { data: session } = useSession();
+  const updateAccount = useUpdateAccount();
+
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const form = useForm<SettingsFormValues>({
+    resolver: zodResolver(settingsFormSchema),
+    defaultValues: { name: '', currentPassword: '', newPassword: '' },
+  });
+
+  useEffect(() => {
+    if (session?.user) {
+      form.reset({
+        name: session.user.name ?? '',
+        currentPassword: '',
+        newPassword: '',
+      });
+    }
+  }, [session?.user, form]);
+
+  const onSubmit = async (values: SettingsFormValues) => {
+    setError(null);
+    setFeedback(null);
+    try {
+      await updateAccount.mutateAsync({
+        name: values.name,
+        ...(values.newPassword && values.currentPassword
+          ? {
+              currentPassword: values.currentPassword,
+              newPassword: values.newPassword,
+            }
+          : {}),
+      });
+      form.setValue('currentPassword', '');
+      form.setValue('newPassword', '');
+      setFeedback('Settings updated.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to update settings.');
+    }
+  };
 
   return (
     <AppShell>
       <div className="space-y-6">
         <PageHeader
           title="Settings"
-          description="Configure your workspace team, roles, and personal account security."
+          description="Manage your profile name and account security."
           icon={<Settings className="h-5 w-5" />}
         />
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <Link
-            href="/settings/workspace"
-            className="group flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-pop"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent">
-                <Building2 className="h-5 w-5" />
-              </span>
-              {activeWorkspace && <Badge>{activeWorkspace.role}</Badge>}
-            </div>
-            <h2 className="mt-4 text-base font-semibold tracking-tight text-foreground">
-              Workspace Settings
-            </h2>
-            <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
-              Manage workspace name, slug, team members, roles, and email
-              invitations.
-            </p>
-            <div className="mt-5 flex items-center justify-between gap-3 border-t border-border pt-4">
-              <span className="truncate text-sm text-muted-foreground">
-                {activeWorkspace ? activeWorkspace.name : 'No active workspace'}
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-accent">
-                Open workspace settings
-                <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </div>
-          </Link>
-
-          <Link
-            href="/settings/account"
-            className="group flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/30 hover:shadow-pop"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent">
-                <UserCog className="h-5 w-5" />
-              </span>
-              <Badge
-                variant={session?.user.emailVerifiedAt ? 'success' : 'warning'}
-              >
-                {session?.user.emailVerifiedAt ? 'Verified' : 'Unverified'}
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <UserRound className="h-5 w-5" />
+                </span>
+                <div>
+                  <CardTitle>Profile &amp; Security</CardTitle>
+                  <CardDescription>{session?.user.email}</CardDescription>
+                </div>
+              </div>
+              <Badge variant={session?.user.emailVerifiedAt ? 'success' : 'warning'}>
+                {session?.user.emailVerifiedAt ? 'Email verified' : 'Email unverified'}
               </Badge>
             </div>
-            <h2 className="mt-4 text-base font-semibold tracking-tight text-foreground">
-              Account Settings
-            </h2>
-            <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
-              Update your profile name, change your password, and respond to
-              workspace invitations.
-            </p>
-            <div className="mt-5 flex items-center justify-between gap-3 border-t border-border pt-4">
-              <span className="truncate text-sm text-muted-foreground">
-                {session?.user.email}
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-accent">
-                Open account settings
-                <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </div>
-          </Link>
-        </div>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+              <FormField
+                label="Full name"
+                htmlFor="acc-name"
+                error={form.formState.errors.name?.message}
+              >
+                <Input id="acc-name" {...form.register('name')} />
+              </FormField>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <FormField
+                  label="Current password (to change password)"
+                  htmlFor="current-pw"
+                >
+                  <Input
+                    id="current-pw"
+                    type="password"
+                    placeholder="••••••••"
+                    {...form.register('currentPassword')}
+                  />
+                </FormField>
+
+                <FormField
+                  label="New password"
+                  htmlFor="new-pw"
+                  error={form.formState.errors.newPassword?.message}
+                  hint="Minimum 8 characters"
+                >
+                  <Input
+                    id="new-pw"
+                    type="password"
+                    placeholder="Minimum 8 characters"
+                    {...form.register('newPassword')}
+                  />
+                </FormField>
+              </div>
+
+              {error && (
+                <p className="rounded-xl border border-red-500/25 bg-red-500/5 px-3 py-2 text-sm text-danger">
+                  {error}
+                </p>
+              )}
+              {feedback && (
+                <p className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-sm text-emerald-700">
+                  {feedback}
+                </p>
+              )}
+
+              <div className="flex justify-end">
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                  Save changes
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       </div>
     </AppShell>
   );

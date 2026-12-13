@@ -1,7 +1,6 @@
 import {
   BadRequestException,
-  ConflictException,
-  ForbiddenException,
+  Inject,
   Injectable,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -10,8 +9,6 @@ import type {
   AuthMessageResponse,
   AuthSessionResponse,
   AuthUser,
-  WorkspaceRole,
-  WorkspaceSummary,
 } from '@coldreach/shared';
 import type { CookieOptions } from 'express';
 
@@ -27,7 +24,6 @@ import { env } from '../../config/env.js';
 import type {
   ForgotPasswordDto,
   LoginDto,
-  RegisterDto,
   ResetPasswordDto,
   UpdateAccountDto,
   VerifyEmailDto,
@@ -42,7 +38,7 @@ const DUMMY_PASSWORD_HASH =
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   getSessionCookieOptions(): CookieOptions {
     return {
@@ -63,48 +59,7 @@ export class AuthService {
     };
   }
 
-  private async getUserWorkspaces(userId: string): Promise<WorkspaceSummary[]> {
-    const memberships = await this.prisma.client.workspaceMember.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'asc' },
-      select: {
-        role: true,
-        workspace: {
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            createdAt: true,
-            updatedAt: true,
-          },
-        },
-      },
-    });
-
-    return memberships.map((membership) => ({
-      id: membership.workspace.id,
-      name: membership.workspace.name,
-      slug: membership.workspace.slug,
-      role: membership.role as WorkspaceRole,
-      createdAt: membership.workspace.createdAt.toISOString(),
-      updatedAt: membership.workspace.updatedAt.toISOString(),
-    }));
-  }
-
-  private resolveActiveWorkspaceId(
-    requestedWorkspaceId: string | null,
-    workspaces: WorkspaceSummary[],
-  ): string | null {
-    if (requestedWorkspaceId && workspaces.some((w) => w.id === requestedWorkspaceId)) {
-      return requestedWorkspaceId;
-    }
-    return workspaces[0]?.id ?? null;
-  }
-
-  private async createSession(
-    userId: string,
-    activeWorkspaceId: string | null,
-  ): Promise<string> {
+  private async createSession(userId: string): Promise<string> {
     const rawToken = generateOpaqueToken();
     const tokenHash = hashOpaqueToken(rawToken);
     const expiresAt = new Date(Date.now() + env.SESSION_TTL_HOURS * 60 * 60 * 1000);
@@ -113,7 +68,6 @@ export class AuthService {
       data: {
         userId,
         tokenHash,
-        activeWorkspaceId,
         expiresAt,
       },
     });
@@ -132,80 +86,6 @@ export class AuthService {
     return {
       registrationEnabled: row?.registrationEnabled ?? true,
       maintenanceMode: row?.maintenanceMode ?? false,
-    };
-  }
-
-  async register(
-    dto: RegisterDto,
-  ): Promise<{ sessionToken: string; session: AuthSessionResponse; devVerificationToken?: string }> {
-    const email = normalizeEmail(dto.email);
-
-    const settings = await this.getPlatformSettings();
-    if (!settings.registrationEnabled) {
-      throw new ForbiddenException(
-        'New account registration is currently disabled by the platform administrator.',
-      );
-    }
-
-    const existing = await this.prisma.client.user.findUnique({
-      where: { email },
-      select: { id: true },
-    });
-    if (existing) {
-      throw new ConflictException('An account with this email already exists.');
-    }
-
-    const passwordHash = await hashPassword(dto.password);
-    const rawVerificationToken = generateOpaqueToken();
-    const verificationTokenHash = hashOpaqueToken(rawVerificationToken);
-    const verificationExpiresAt = new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS);
-
-    const user = await this.prisma.client.$transaction(async (tx) => {
-      const createdUser = await tx.user.create({
-        data: {
-          email,
-          name: dto.name ?? null,
-          passwordHash,
-        },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          emailVerifiedAt: true,
-          createdAt: true,
-        },
-      });
-
-      await tx.emailVerificationToken.create({
-        data: {
-          userId: createdUser.id,
-          email: createdUser.email,
-          tokenHash: verificationTokenHash,
-          expiresAt: verificationExpiresAt,
-        },
-      });
-
-      return createdUser;
-    });
-
-    const sessionToken = await this.createSession(user.id, null);
-
-    const authUser: AuthUser = {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      emailVerifiedAt: null,
-      createdAt: user.createdAt.toISOString(),
-    };
-
-    return {
-      sessionToken,
-      session: {
-        user: authUser,
-        activeWorkspaceId: null,
-        workspaces: [],
-      },
-      ...(env.NODE_ENV !== 'production' ? { devVerificationToken: rawVerificationToken } : {}),
     };
   }
 
@@ -241,9 +121,7 @@ export class AuthService {
       );
     }
 
-    const workspaces = await this.getUserWorkspaces(user.id);
-    const activeWorkspaceId = this.resolveActiveWorkspaceId(null, workspaces);
-    const sessionToken = await this.createSession(user.id, activeWorkspaceId);
+    const sessionToken = await this.createSession(user.id);
 
     const authUser: AuthUser = {
       id: user.id,
@@ -274,8 +152,6 @@ export class AuthService {
       sessionToken,
       session: {
         user: authUser,
-        activeWorkspaceId,
-        workspaces,
       },
     };
   }
@@ -287,17 +163,8 @@ export class AuthService {
     return { message: 'Logged out successfully.' };
   }
 
-  async getSessionState(
-    user: AuthUser,
-    activeWorkspaceId: string | null,
-  ): Promise<AuthSessionResponse> {
-    const workspaces = await this.getUserWorkspaces(user.id);
-    const resolvedWorkspaceId = this.resolveActiveWorkspaceId(activeWorkspaceId, workspaces);
-    return {
-      user,
-      activeWorkspaceId: resolvedWorkspaceId,
-      workspaces,
-    };
+  async getSessionState(user: AuthUser): Promise<AuthSessionResponse> {
+    return { user };
   }
 
   async updateAccount(

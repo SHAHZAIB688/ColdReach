@@ -10,17 +10,16 @@
 
 ## Phase 2 — Database architecture (current)
 
-- Define tenant-scoped Prisma models, constraints, indexes, migrations, and
-  local-only seed data.
+- Define the Prisma models, constraints, indexes, migrations, and local-only seed
+  data.
 - Verify schema/client generation, document deletion and credential-encryption
   expectations, and prepare deployment migration commands.
 
-## Phase 3 — Identity and tenant workflows
+## Phase 3 — Identity and access
 
 - Select an authentication implementation and build sign-in/session lifecycle.
-- Implement authorization, workspace context, memberships, invitations, and
-  tenant-scoped access patterns.
-- Add API and integration tests for isolation and access control.
+- Implement authorization and single-owner access patterns.
+- Add API and integration tests for authentication and access control.
 
 ## Phase 4 — Lead and sending-account management
 
@@ -38,10 +37,10 @@
 - Add reply/inbox ingestion, activity reporting, analytics aggregation, and
   authenticated webhook delivery/consumption.
 
-## Phase 7 — Billing and production readiness
+## Phase 7 — Production readiness
 
-- Add billing plans and entitlements; production deployment, observability,
-  backups, security reviews, load testing, and operational runbooks.
+- Production deployment, observability, backups, security reviews, load testing,
+  and operational runbooks.
 
 Each phase should add its own acceptance criteria, migrations, tests, and updated
 documentation. Do not treat this roadmap as authorization to begin a later phase.

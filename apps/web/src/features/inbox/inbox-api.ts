@@ -15,37 +15,33 @@ export interface ListConversationsParams {
 }
 
 export const inboxApi = {
-  listConversations: (workspaceId: string, params: ListConversationsParams) => {
+  listConversations: (params: ListConversationsParams) => {
     const qs = new URLSearchParams();
     if (params.status) qs.set('status', params.status);
     if (params.isRead) qs.set('isRead', params.isRead);
     if (params.search) qs.set('search', params.search);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return apiFetch<ConversationListItem[]>(
-      `workspaces/${workspaceId}/inbox/conversations${suffix}`,
+      `inbox/conversations${suffix}`,
     );
   },
 
-  getConversation: (workspaceId: string, conversationId: string) =>
+  getConversation: (conversationId: string) =>
     apiFetch<ConversationDetailItem>(
-      `workspaces/${workspaceId}/inbox/conversations/${conversationId}`,
+      `inbox/conversations/${conversationId}`,
     ),
 
   updateConversation: (
-    workspaceId: string,
     conversationId: string,
     input: UpdateConversationRequest,
   ) =>
-    apiFetch<ConversationDetailItem>(
-      `workspaces/${workspaceId}/inbox/conversations/${conversationId}`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify(input),
-      },
-    ),
+    apiFetch<ConversationDetailItem>(`inbox/conversations/${conversationId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
 
-  syncAll: (workspaceId: string) =>
-    apiFetch<SyncRepliesResponse>(`workspaces/${workspaceId}/inbox/sync`, {
+  syncAll: () =>
+    apiFetch<SyncRepliesResponse>('inbox/sync', {
       method: 'POST',
     }),
 };

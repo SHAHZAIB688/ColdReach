@@ -1,14 +1,11 @@
-export * from './admin.js';
 export * from './analytics.js';
 export * from './auth.js';
-export * from './billing.js';
 export * from './campaign.js';
 export * from './email-account.js';
 export * from './inbox.js';
 export * from './lead.js';
 export * from './sending.js';
 export * from './verification.js';
-export * from './workspace.js';
 
 export interface ApiSuccess<TData> {
   data: TData;

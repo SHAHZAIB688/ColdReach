@@ -7,24 +7,16 @@ import type { EmailSendJobPayload, ScheduledEmailJobPayload } from '@coldreach/s
 import type { Queue } from 'bullmq';
 
 import type { PrismaService } from '../../../common/prisma/prisma.service.js';
+import type { OwnerContext } from '../../owner/owner.decorators.js';
 import type { SendingService } from '../../sending/sending.service.js';
-import type { WorkspaceMembershipContext } from '../../workspaces/workspace.decorators.js';
 import { CampaignService } from '../campaign.service.js';
 import { renderPersonalizationTemplate } from '../personalization.util.js';
 
-function createActor(): WorkspaceMembershipContext {
+function createActor(): OwnerContext {
   return {
     id: 'mem-1',
     workspaceId: 'ws-1',
     userId: 'user-1',
-    role: 'OWNER',
-    workspace: {
-      id: 'ws-1',
-      name: 'Test Workspace',
-      slug: 'test-workspace',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
   };
 }
 

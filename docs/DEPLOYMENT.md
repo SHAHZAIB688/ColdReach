@@ -13,7 +13,6 @@ Copy `.env.production.example` to `.env.production` and populate all secrets:
 - **`WEB_ORIGIN` & `NEXT_PUBLIC_API_URL`**: Exact HTTPS origins for CORS and cookie authentication (`SameSite=Lax`, `Secure` when `NODE_ENV=production`).
 - **`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI`**: Required if connecting Gmail accounts.
 - **`MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` / `MICROSOFT_REDIRECT_URI`**: Required if connecting Microsoft 365 / Outlook accounts.
-- **`STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_*`**: Required for Stripe checkout, portal, and signed payment webhooks (`/api/v1/billing/webhooks/stripe`).
 
 ## 2. Production Deployment Guide
 
@@ -73,11 +72,10 @@ docker compose -f docker-compose.prod.yml exec -T postgres \
 - Run `@coldreach/worker` as a dedicated container/process (`apps/worker/Dockerfile`).
 - Scale horizontally cautiously: each worker instance runs `EmailSendingProcessor` with `concurrency: 5` and `limiter: { max: 20, duration: 1000 }`, and `EmailVerificationProcessor` with `concurrency: 5`.
 - Because `EmailJob` uses PostgreSQL `idempotencyKey` guards and per-account hourly/daily limits, multiple worker replicas will not double-send the same job.
-- Monitor the `email-dead-letter` queue and `GET /api/v1/workspaces/:workspaceId/sending/dead-letter` for permanently failed jobs.
+- Monitor the `email-dead-letter` queue and `GET /api/v1/sending/dead-letter` for permanently failed jobs.
 
 ## 6. Troubleshooting Guide
 
 - **API returns 401 on authenticated browser requests**: Verify `WEB_ORIGIN` matches the exact browser origin, HTTPS is used when `NODE_ENV=production` (because `Secure` cookies require HTTPS), and `credentials: 'include'` is not stripped by a proxy.
 - **503 on `/api/v1/health/ready`**: PostgreSQL is unreachable or `DATABASE_URL` credentials are invalid.
 - **Email jobs stuck in `SCHEDULED`**: Verify `@coldreach/worker` is running and connected to the same `REDIS_URL` as `@coldreach/api`, and check the account's `sendingWindowStart`/`sendingWindowEnd`/`sendingTimezone` and `isPaused` flag.
-- **Stripe webhook returns 401**: Verify `STRIPE_WEBHOOK_SECRET` matches the endpoint signing secret and the reverse proxy does not alter the raw request body.

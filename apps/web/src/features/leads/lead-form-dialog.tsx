@@ -42,18 +42,16 @@ type LeadFormValues = z.infer<typeof leadFormSchema>;
 export function LeadFormDialog({
   open,
   onClose,
-  workspaceId,
   lead,
   lists,
 }: {
   open: boolean;
   onClose: () => void;
-  workspaceId: string | null;
   lead: LeadItem | null;
   lists: LeadListItem[];
 }) {
-  const createLead = useCreateLead(workspaceId);
-  const updateLead = useUpdateLead(workspaceId);
+  const createLead = useCreateLead();
+  const updateLead = useUpdateLead();
   const [selectedListIds, setSelectedListIds] = useState<string[]>([]);
   const [serverError, setServerError] = useState<string | null>(null);
 

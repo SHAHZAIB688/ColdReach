@@ -27,26 +27,23 @@ import {
 
 export function LeadDetailPanel({
   lead,
-  workspaceId,
   lists,
   canEdit,
   onClose,
   onEdit,
 }: {
   lead: LeadItem | null;
-  workspaceId: string | null;
   lists: LeadListItem[];
   canEdit: boolean;
   onClose: () => void;
   onEdit: (lead: LeadItem) => void;
 }) {
-  const updateLead = useUpdateLead(workspaceId);
-  const deleteLead = useDeleteLead(workspaceId);
-  const addLeadsToList = useAddLeadsToList(workspaceId);
-  const removeLeadsFromList = useRemoveLeadsFromList(workspaceId);
-  const verifyLead = useVerifyLead(workspaceId);
+  const updateLead = useUpdateLead();
+  const deleteLead = useDeleteLead();
+  const addLeadsToList = useAddLeadsToList();
+  const removeLeadsFromList = useRemoveLeadsFromList();
+  const verifyLead = useVerifyLead();
   const { data: verificationHistory = [] } = useLeadVerificationHistory(
-    workspaceId,
     lead?.id ?? null,
   );
 

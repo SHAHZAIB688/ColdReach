@@ -19,17 +19,14 @@ export function getApiUrl(path: string): URL {
 
 export async function apiFetch<TData>(
   path: string,
-  options: RequestInit & { workspaceId?: string } = {},
+  options: RequestInit = {},
 ): Promise<TData> {
-  const { workspaceId, headers, body, ...rest } = options;
+  const { headers, body, ...rest } = options;
   const url = getApiUrl(path);
 
   const requestHeaders = new Headers(headers);
   if (body !== undefined && !requestHeaders.has('Content-Type')) {
     requestHeaders.set('Content-Type', 'application/json');
-  }
-  if (workspaceId) {
-    requestHeaders.set('X-Workspace-Id', workspaceId);
   }
 
   const response = await fetch(url.toString(), {

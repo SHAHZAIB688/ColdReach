@@ -18,15 +18,8 @@ import type {
 } from '@coldreach/shared';
 
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
-import {
-  CurrentMembership,
-  WorkspaceRoles,
-  type WorkspaceMembershipContext,
-} from '../workspaces/workspace.decorators.js';
-import {
-  WorkspaceMemberGuard,
-  WorkspaceRolesGuard,
-} from '../workspaces/workspace.guards.js';
+import { CurrentOwner, type OwnerContext } from '../owner/owner.decorators.js';
+import { OwnerAuthGuard } from '../owner/owner.guards.js';
 import {
   completeOAuthSchema,
   connectSmtpSchema,
@@ -36,39 +29,37 @@ import {
 } from './email-account.schemas.js';
 import { EmailAccountService } from './email-account.service.js';
 
-@Controller('workspaces/:workspaceId/email-accounts')
-@UseGuards(WorkspaceMemberGuard, WorkspaceRolesGuard)
+@Controller('email-accounts')
+@UseGuards(OwnerAuthGuard)
 export class EmailAccountController {
   constructor(private readonly emailAccountService: EmailAccountService) {}
 
   @Get()
   async listAccounts(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
   ): Promise<ApiSuccess<EmailAccountItem[]>> {
-    const data = await this.emailAccountService.listAccounts(membership.workspaceId);
+    const data = await this.emailAccountService.listAccounts(owner.workspaceId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post('oauth/:provider/start')
   async startOAuth(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('provider') providerParam: string,
   ): Promise<ApiSuccess<StartOAuthResponse>> {
     const parsed = oauthProviderSchema.safeParse(providerParam.toUpperCase());
     if (!parsed.success) {
       throw new BadRequestException('Unsupported OAuth provider.');
     }
-    const data = await this.emailAccountService.startOAuth(membership, parsed.data);
+    const data = await this.emailAccountService.startOAuth(owner, parsed.data);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post('oauth/:provider/callback')
   async completeOAuth(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('provider') providerParam: string,
     @Body(new ZodValidationPipe(completeOAuthSchema)) dto: CompleteOAuthDto,
   ): Promise<ApiSuccess<EmailAccountItem>> {
@@ -76,62 +67,45 @@ export class EmailAccountController {
     if (!parsed.success) {
       throw new BadRequestException('Unsupported OAuth provider.');
     }
-    const data = await this.emailAccountService.completeOAuth(
-      membership,
-      parsed.data,
-      dto,
-    );
+    const data = await this.emailAccountService.completeOAuth(owner, parsed.data, dto);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @Post('smtp')
   async connectSmtp(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Body(new ZodValidationPipe(connectSmtpSchema)) dto: ConnectSmtpDto,
   ): Promise<ApiSuccess<EmailAccountItem>> {
-    const data = await this.emailAccountService.connectSmtp(membership, dto);
+    const data = await this.emailAccountService.connectSmtp(owner, dto);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post(':accountId/test')
   async testConnection(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('accountId') accountId: string,
   ): Promise<ApiSuccess<TestEmailAccountResponse>> {
-    const data = await this.emailAccountService.testConnection(
-      membership,
-      accountId,
-    );
+    const data = await this.emailAccountService.testConnection(owner, accountId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post(':accountId/disconnect')
   async disconnectAccount(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('accountId') accountId: string,
   ): Promise<ApiSuccess<EmailAccountItem>> {
-    const data = await this.emailAccountService.disconnectAccount(
-      membership,
-      accountId,
-    );
+    const data = await this.emailAccountService.disconnectAccount(owner, accountId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @Delete(':accountId')
   async deleteAccount(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('accountId') accountId: string,
   ): Promise<ApiSuccess<{ message: string }>> {
-    const data = await this.emailAccountService.deleteAccount(
-      membership,
-      accountId,
-    );
+    const data = await this.emailAccountService.deleteAccount(owner, accountId);
     return { data };
   }
 }

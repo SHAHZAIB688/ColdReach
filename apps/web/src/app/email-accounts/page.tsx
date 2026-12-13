@@ -38,7 +38,6 @@ import {
   Select,
   Skeleton,
 } from '@/components/ui';
-import { useSession } from '@/features/auth/use-auth';
 import {
   useConnectSmtp,
   useDeleteEmailAccount,
@@ -81,24 +80,14 @@ const providerMeta: Record<
 };
 
 export default function EmailAccountsPage() {
-  const { data: session } = useSession();
-  const activeWorkspace = session?.workspaces.find(
-    (w) => w.id === session.activeWorkspaceId,
-  );
-  const workspaceId = activeWorkspace?.id ?? null;
-  const canEdit =
-    activeWorkspace?.role === 'OWNER' ||
-    activeWorkspace?.role === 'ADMIN' ||
-    activeWorkspace?.role === 'MEMBER';
+  const canEdit = true;
 
-  const { data: accounts = [], isLoading, isError, error } = useEmailAccounts(
-    workspaceId,
-  );
-  const startOAuth = useStartOAuth(workspaceId);
-  const connectSmtp = useConnectSmtp(workspaceId);
-  const testAccount = useTestEmailAccount(workspaceId);
-  const disconnectAccount = useDisconnectEmailAccount(workspaceId);
-  const deleteAccount = useDeleteEmailAccount(workspaceId);
+  const { data: accounts = [], isLoading, isError, error } = useEmailAccounts();
+  const startOAuth = useStartOAuth();
+  const connectSmtp = useConnectSmtp();
+  const testAccount = useTestEmailAccount();
+  const disconnectAccount = useDisconnectEmailAccount();
+  const deleteAccount = useDeleteEmailAccount();
 
   const [smtpOpen, setSmtpOpen] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
@@ -226,7 +215,7 @@ export default function EmailAccountsPage() {
             <div className="flex flex-wrap gap-3">
               <Button
                 onClick={() => void handleOAuthConnect('GMAIL')}
-                disabled={!workspaceId || startOAuth.isPending}
+                disabled={startOAuth.isPending}
               >
                 <Mail className="h-4 w-4" />
                 Connect Gmail
@@ -234,7 +223,7 @@ export default function EmailAccountsPage() {
               <Button
                 variant="secondary"
                 onClick={() => void handleOAuthConnect('MICROSOFT')}
-                disabled={!workspaceId || startOAuth.isPending}
+                disabled={startOAuth.isPending}
               >
                 <PlugZap className="h-4 w-4" />
                 Connect Outlook
@@ -245,7 +234,6 @@ export default function EmailAccountsPage() {
                   setSmtpError(null);
                   setSmtpOpen(true);
                 }}
-                disabled={!workspaceId}
               >
                 <Server className="h-4 w-4" />
                 Configure SMTP
@@ -294,7 +282,7 @@ export default function EmailAccountsPage() {
           <EmptyState
             icon={<Mail className="h-5 w-5" />}
             title="No email accounts connected"
-            description="Connect Gmail, Microsoft Outlook, or an SMTP server to prepare your workspace for outreach."
+            description="Connect Gmail, Microsoft Outlook, or an SMTP server to prepare for outreach."
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

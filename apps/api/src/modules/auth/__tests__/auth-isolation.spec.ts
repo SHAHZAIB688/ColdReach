@@ -3,8 +3,6 @@ process.env.DATABASE_URL ??= 'postgresql://test:test@localhost:5432/coldreach_te
 
 import assert from 'node:assert/strict';
 import {
-  ConflictException,
-  ForbiddenException,
   UnauthorizedException,
   type ExecutionContext,
 } from '@nestjs/common';
@@ -17,7 +15,7 @@ import {
   verifyPassword,
 } from '../../../common/crypto/token.util.js';
 import type { PrismaService } from '../../../common/prisma/prisma.service.js';
-import { WorkspaceMemberGuard } from '../../workspaces/workspace.guards.js';
+import { OwnerAuthGuard } from '../../owner/owner.guards.js';
 import { AuthService } from '../auth.service.js';
 import { SessionAuthGuard } from '../session-auth.guard.js';
 
@@ -29,8 +27,17 @@ describe('Authentication, Argon2id, and Session Security', () => {
     assert.equal(await verifyPassword(hash, 'wrong-password'), false);
   });
 
-  it('registers user, rejects duplicate email, and revokes sessions on password reset', async () => {
-    const usersByEmail = new Map<string, Record<string, unknown>>();
+  it('logs in with Argon2id credentials and revokes sessions on password reset', async () => {
+    const passwordHash = await hashPassword('StrongPassword123!');
+    const user = {
+      id: 'user-1',
+      email: 'alex@company.com',
+      name: 'Alex',
+      passwordHash,
+      emailVerifiedAt: new Date(),
+      isPlatformAdmin: false,
+      createdAt: new Date(),
+    };
     const sessions = new Map<string, Record<string, unknown>>();
     const resetTokens = new Map<string, Record<string, unknown>>();
 
@@ -38,29 +45,21 @@ describe('Authentication, Argon2id, and Session Security', () => {
       client: {
         user: {
           findUnique: async (args: { where: { email?: string; id?: string } }) => {
-            if (args.where.email) {
-              return usersByEmail.get(args.where.email) ?? null;
+            if (args.where.email === user.email) {
+              return user;
             }
             return null;
           },
-          create: async (args: { data: Record<string, unknown> }) => {
-            const u = {
-              id: 'user-1',
-              emailVerifiedAt: null,
-              createdAt: new Date(),
-              ...args.data,
-            };
-            usersByEmail.set(String(args.data.email), u);
-            return u;
-          },
           update: async (args: { data: Record<string, unknown> }) => {
-            const existing = Array.from(usersByEmail.values())[0];
-            if (existing) Object.assign(existing, args.data);
-            return existing;
+            Object.assign(user, args.data);
+            return user;
           },
         },
-        emailVerificationToken: {
-          create: async () => ({ id: 'evt-1' }),
+        platformSetting: {
+          findUnique: async () => null,
+        },
+        auditLog: {
+          create: async () => ({ id: 'a1' }),
         },
         passwordResetToken: {
           updateMany: async () => ({ count: 0 }),
@@ -87,7 +86,6 @@ describe('Authentication, Argon2id, and Session Security', () => {
             return { count };
           },
         },
-        workspaceMember: { findMany: async () => [] },
         $transaction: async (fnOrOps: unknown) => {
           if (typeof fnOrOps === 'function') {
             return (fnOrOps as (tx: unknown) => Promise<unknown>)(mockPrisma.client);
@@ -99,22 +97,16 @@ describe('Authentication, Argon2id, and Session Security', () => {
 
     const authService = new AuthService(mockPrisma);
 
-    const reg = await authService.register({
+    const loginResult = await authService.login({
       email: 'Alex@Company.com',
       password: 'StrongPassword123!',
-      name: 'Alex',
     });
-    assert.equal(reg.session.user.email, 'alex@company.com');
-    assert.ok(reg.devVerificationToken);
+    assert.equal(loginResult.session.user.email, 'alex@company.com');
     assert.equal(sessions.size, 1);
 
     await assert.rejects(
-      () =>
-        authService.register({
-          email: 'alex@company.com',
-          password: 'StrongPassword123!',
-        }),
-      ConflictException,
+      () => authService.login({ email: 'alex@company.com', password: 'wrong-password' }),
+      UnauthorizedException,
     );
 
     const forgot = await authService.forgotPassword({ email: 'alex@company.com' });
@@ -138,7 +130,6 @@ describe('Authentication, Argon2id, and Session Security', () => {
               return {
                 id: 'sess-exp',
                 userId: 'user-1',
-                activeWorkspaceId: null,
                 expiresAt: new Date(Date.now() - 10_000),
                 user: {
                   id: 'user-1',
@@ -177,52 +168,32 @@ describe('Authentication, Argon2id, and Session Security', () => {
     );
   });
 
-  it('WorkspaceMemberGuard enforces strict cross-tenant isolation', async () => {
+  it('OwnerAuthGuard resolves the personal workspace for the owner account', async () => {
     const mockPrisma = {
       client: {
         workspaceMember: {
-          findUnique: async (args: {
-            where: { workspaceId_userId: { workspaceId: string; userId: string } };
-          }) => {
-            const { workspaceId, userId } = args.where.workspaceId_userId;
-            if (workspaceId === 'ws-own' && userId === 'user-1') {
-              return {
-                id: 'mem-1',
-                workspaceId: 'ws-own',
-                userId: 'user-1',
-                role: 'OWNER',
-                workspace: {
-                  id: 'ws-own',
-                  name: 'Own',
-                  slug: 'own',
-                  createdAt: new Date(),
-                  updatedAt: new Date(),
-                },
-              };
-            }
-            return null;
-          },
+          findFirst: async () => ({
+            id: 'mem-1',
+            workspaceId: 'ws-own',
+            userId: 'user-1',
+          }),
         },
       },
     } as unknown as PrismaService;
 
-    const guard = new WorkspaceMemberGuard(mockPrisma);
+    const guard = new OwnerAuthGuard(mockPrisma);
+    const request: Record<string, unknown> = { authUser: { id: 'user-1' } };
+    const ctx = {
+      switchToHttp: () => ({
+        getRequest: () => request,
+      }),
+    } as unknown as ExecutionContext;
 
-    const makeCtx = (workspaceId: string) =>
-      ({
-        switchToHttp: () => ({
-          getRequest: () => ({
-            authUser: { id: 'user-1' },
-            params: { workspaceId },
-            headers: {},
-          }),
-        }),
-      }) as unknown as ExecutionContext;
-
-    assert.equal(await guard.canActivate(makeCtx('ws-own')), true);
-    await assert.rejects(
-      () => guard.canActivate(makeCtx('ws-other-tenant')),
-      ForbiddenException,
-    );
+    assert.equal(await guard.canActivate(ctx), true);
+    assert.deepEqual(request.ownerContext, {
+      id: 'mem-1',
+      workspaceId: 'ws-own',
+      userId: 'user-1',
+    });
   });
 });

@@ -2,9 +2,9 @@
 
 ## Product direction
 
-ColdReach is planned as a scalable, multi-tenant cold email SaaS platform. This
+ColdReach is a personal cold-email lead-generation tool for a single owner. This
 phase establishes the engineering foundation only and does not implement campaign,
-lead-management, sending, billing, or other product workflows.
+lead-management, sending, or other product workflows.
 
 ## Technology
 
@@ -26,13 +26,13 @@ lead-management, sending, billing, or other product workflows.
 
 ## Planned API modules
 
-Authentication, Users, Workspaces, Leads, Lead Lists, Email Accounts, Campaigns,
-Sequences, Email Sending, Email Verification, Inbox, Analytics, Billing, and
+Authentication, Users, Leads, Lead Lists, Email Accounts, Campaigns,
+Sequences, Email Sending, Email Verification, Inbox, Analytics, and
 Webhooks. These modules are documented architecture targets and are not implemented
 in this foundation.
 
 ## Quality attributes
 
-Maintainability and strict typing; clear dependency direction; tenant isolation
-designed into future data access; independently scalable API and worker processes;
+Maintainability and strict typing; clear dependency direction; single-owner data
+scoping in data access; independently scalable API and worker processes;
 observable, validated startup configuration; and reproducible local development.

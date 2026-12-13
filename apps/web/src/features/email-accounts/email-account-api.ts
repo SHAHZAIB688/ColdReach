@@ -9,49 +9,44 @@ import type {
 import { apiFetch } from '@/lib/api-client';
 
 export const emailAccountApi = {
-  listAccounts: (workspaceId: string) =>
-    apiFetch<EmailAccountItem[]>(`workspaces/${workspaceId}/email-accounts`),
+  listAccounts: () => apiFetch<EmailAccountItem[]>('email-accounts'),
 
-  startOAuth: (workspaceId: string, provider: 'GMAIL' | 'MICROSOFT') =>
+  startOAuth: (provider: 'GMAIL' | 'MICROSOFT') =>
     apiFetch<StartOAuthResponse>(
-      `workspaces/${workspaceId}/email-accounts/oauth/${provider.toLowerCase()}/start`,
+      `email-accounts/oauth/${provider.toLowerCase()}/start`,
       { method: 'POST' },
     ),
 
   completeOAuth: (
-    workspaceId: string,
     provider: 'GMAIL' | 'MICROSOFT',
     input: CompleteOAuthRequest,
   ) =>
     apiFetch<EmailAccountItem>(
-      `workspaces/${workspaceId}/email-accounts/oauth/${provider.toLowerCase()}/callback`,
+      `email-accounts/oauth/${provider.toLowerCase()}/callback`,
       {
         method: 'POST',
         body: JSON.stringify(input),
       },
     ),
 
-  connectSmtp: (workspaceId: string, input: ConnectSmtpRequest) =>
-    apiFetch<EmailAccountItem>(`workspaces/${workspaceId}/email-accounts/smtp`, {
+  connectSmtp: (input: ConnectSmtpRequest) =>
+    apiFetch<EmailAccountItem>('email-accounts/smtp', {
       method: 'POST',
       body: JSON.stringify(input),
     }),
 
-  testConnection: (workspaceId: string, accountId: string) =>
-    apiFetch<TestEmailAccountResponse>(
-      `workspaces/${workspaceId}/email-accounts/${accountId}/test`,
-      { method: 'POST' },
-    ),
+  testConnection: (accountId: string) =>
+    apiFetch<TestEmailAccountResponse>(`email-accounts/${accountId}/test`, {
+      method: 'POST',
+    }),
 
-  disconnectAccount: (workspaceId: string, accountId: string) =>
-    apiFetch<EmailAccountItem>(
-      `workspaces/${workspaceId}/email-accounts/${accountId}/disconnect`,
-      { method: 'POST' },
-    ),
+  disconnectAccount: (accountId: string) =>
+    apiFetch<EmailAccountItem>(`email-accounts/${accountId}/disconnect`, {
+      method: 'POST',
+    }),
 
-  deleteAccount: (workspaceId: string, accountId: string) =>
-    apiFetch<{ message: string }>(
-      `workspaces/${workspaceId}/email-accounts/${accountId}`,
-      { method: 'DELETE' },
-    ),
+  deleteAccount: (accountId: string) =>
+    apiFetch<{ message: string }>(`email-accounts/${accountId}`, {
+      method: 'DELETE',
+    }),
 };

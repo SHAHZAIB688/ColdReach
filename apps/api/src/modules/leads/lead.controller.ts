@@ -22,15 +22,8 @@ import type {
 import type { Response } from 'express';
 
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
-import {
-  CurrentMembership,
-  WorkspaceRoles,
-  type WorkspaceMembershipContext,
-} from '../workspaces/workspace.decorators.js';
-import {
-  WorkspaceMemberGuard,
-  WorkspaceRolesGuard,
-} from '../workspaces/workspace.guards.js';
+import { CurrentOwner, type OwnerContext } from '../owner/owner.decorators.js';
+import { OwnerAuthGuard } from '../owner/owner.guards.js';
 import {
   createLeadSchema,
   csvImportSchema,
@@ -45,26 +38,26 @@ import {
 } from './lead.schemas.js';
 import { LeadService } from './lead.service.js';
 
-@Controller('workspaces/:workspaceId/leads')
-@UseGuards(WorkspaceMemberGuard, WorkspaceRolesGuard)
+@Controller('leads')
+@UseGuards(OwnerAuthGuard)
 export class LeadController {
   constructor(private readonly leadService: LeadService) {}
 
   @Get()
   async listLeads(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Query(new ZodValidationPipe(listLeadsQuerySchema)) query: ListLeadsQueryDto,
   ): Promise<PaginatedResponse<LeadItem>> {
-    return this.leadService.listLeads(membership.workspaceId, query);
+    return this.leadService.listLeads(owner.workspaceId, query);
   }
 
   @Get('export')
   async exportCsv(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Query(new ZodValidationPipe(listLeadsQuerySchema)) query: ListLeadsQueryDto,
     @Res() res: Response,
   ): Promise<void> {
-    const csv = await this.leadService.exportCsv(membership.workspaceId, query);
+    const csv = await this.leadService.exportCsv(owner.workspaceId, query);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="coldreach-leads.csv"');
     res.send(csv);
@@ -72,45 +65,41 @@ export class LeadController {
 
   @Get(':leadId')
   async getLead(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('leadId') leadId: string,
   ): Promise<ApiSuccess<LeadItem>> {
-    const data = await this.leadService.getLead(membership.workspaceId, leadId);
+    const data = await this.leadService.getLead(owner.workspaceId, leadId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @Post()
   async createLead(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Body(new ZodValidationPipe(createLeadSchema)) dto: CreateLeadDto,
   ): Promise<ApiSuccess<LeadItem>> {
-    const data = await this.leadService.createLead(membership, dto);
+    const data = await this.leadService.createLead(owner, dto);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @Patch(':leadId')
   async updateLead(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('leadId') leadId: string,
     @Body(new ZodValidationPipe(updateLeadSchema)) dto: UpdateLeadDto,
   ): Promise<ApiSuccess<LeadItem>> {
-    const data = await this.leadService.updateLead(membership, leadId, dto);
+    const data = await this.leadService.updateLead(owner, leadId, dto);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @Delete(':leadId')
   async deleteLead(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('leadId') leadId: string,
   ): Promise<ApiSuccess<{ message: string }>> {
-    const data = await this.leadService.deleteLead(membership, leadId);
+    const data = await this.leadService.deleteLead(owner, leadId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post('import/preview')
   previewCsv(
@@ -120,14 +109,13 @@ export class LeadController {
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post('import/commit')
   async importCsv(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Body(new ZodValidationPipe(csvImportSchema)) dto: CsvImportDto,
   ): Promise<ApiSuccess<CsvImportSummary>> {
-    const data = await this.leadService.importCsv(membership, dto);
+    const data = await this.leadService.importCsv(owner, dto);
     return { data };
   }
 }

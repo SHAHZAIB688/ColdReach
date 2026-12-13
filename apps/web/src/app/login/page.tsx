@@ -27,7 +27,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (isLoading || !session) return;
-    router.replace(session.workspaces.length === 0 ? '/workspaces/new' : '/dashboard');
+    router.replace('/dashboard');
   }, [isLoading, session, router]);
 
   const {
@@ -41,12 +41,8 @@ export default function LoginPage() {
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
     try {
-      const session = await loginMutation.mutateAsync(values);
-      if (session.workspaces.length === 0) {
-        router.replace('/workspaces/new');
-      } else {
-        router.replace('/dashboard');
-      }
+      await loginMutation.mutateAsync(values);
+      router.replace('/dashboard');
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : 'Unable to sign in.');
     }
@@ -57,7 +53,7 @@ export default function LoginPage() {
       <Card className="space-y-6 shadow-pop">
         <AuthHeader
           title="Sign in to ColdReach"
-          description="Enter your email and password to access your workspaces."
+          description="Enter your email and password to continue."
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -111,16 +107,6 @@ export default function LoginPage() {
             {isSubmitting ? 'Signing in...' : 'Sign in'}
           </Button>
         </form>
-
-        <p className="text-center text-sm text-muted-foreground">
-          New to ColdReach?{' '}
-          <Link
-            href="/signup"
-            className="font-medium text-accent transition-colors hover:text-accent-hover hover:underline"
-          >
-            Create an account
-          </Link>
-        </p>
       </Card>
     </AuthShell>
   );

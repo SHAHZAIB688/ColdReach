@@ -3,15 +3,11 @@
 import {
   AlertTriangle,
   ArrowRight,
-  Building2,
-  CalendarDays,
   LayoutDashboard,
   MailCheck,
-  MailPlus,
   MessageSquareReply,
   Plus,
   Send,
-  ShieldCheck,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -23,9 +19,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   ChartCard,
   EmptyState,
   MetricCardSkeleton,
@@ -35,29 +28,13 @@ import { useAnalyticsDashboard } from '@/features/analytics/use-analytics';
 import { useSession } from '@/features/auth/use-auth';
 import { useCampaigns } from '@/features/campaigns/use-campaigns';
 import { useLeads } from '@/features/leads/use-leads';
-import {
-  useAcceptInvitation,
-  usePendingInvitations,
-  useRejectInvitation,
-} from '@/features/workspaces/use-workspaces';
 
 export default function DashboardPage() {
-  const { data: session, isLoading: sessionLoading } = useSession();
-  const activeWorkspace = session?.workspaces.find(
-    (w) => w.id === session.activeWorkspaceId,
-  );
-  const workspaceId = activeWorkspace?.id ?? null;
+  const { isLoading: sessionLoading } = useSession();
 
-  const { data: pendingInvitations } = usePendingInvitations(Boolean(session));
-  const acceptInvitation = useAcceptInvitation();
-  const rejectInvitation = useRejectInvitation();
-
-  const { data: analytics, isLoading: analyticsLoading } = useAnalyticsDashboard(
-    workspaceId,
-    '7D',
-  );
-  const { data: leadsPage } = useLeads(workspaceId, { page: 1, pageSize: 1 });
-  const { data: campaigns = [] } = useCampaigns(workspaceId);
+  const { data: analytics, isLoading: analyticsLoading } = useAnalyticsDashboard('7D');
+  const { data: leadsPage } = useLeads({ page: 1, pageSize: 1 });
+  const { data: campaigns = [] } = useCampaigns();
 
   const activeCampaignsCount = campaigns.filter(
     (c) => c.status === 'ACTIVE' || c.status === 'SCHEDULED',
@@ -76,7 +53,7 @@ export default function DashboardPage() {
     {
       label: 'Total Leads',
       value: totalLeadsCount.toLocaleString(),
-      subtext: 'Workspace contacts',
+      subtext: 'Across all lists',
       icon: Users,
       tone: 'indigo' as const,
     },
@@ -114,14 +91,10 @@ export default function DashboardPage() {
     <AppShell>
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Workspace"
+          eyebrow="Overview"
           icon={<LayoutDashboard className="h-5 w-5" />}
-          title={activeWorkspace ? `Welcome back to ${activeWorkspace.name}` : 'Overview'}
-          description={
-            activeWorkspace
-              ? `You are signed in as ${activeWorkspace.role.toLowerCase()}. Figures below come from this workspace.`
-              : 'Create or select a workspace to manage your outreach.'
-          }
+          title="Overview"
+          description="Your outreach activity and pipeline at a glance."
           actions={
             <>
               <Link href="/leads">
@@ -139,103 +112,6 @@ export default function DashboardPage() {
             </>
           }
         />
-
-        {activeWorkspace && (
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl border border-border bg-surface px-5 py-4 shadow-card">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                <Building2 className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                  Workspace
-                </p>
-                <p className="text-sm font-semibold text-foreground">{activeWorkspace.name}</p>
-              </div>
-            </div>
-            <span className="hidden h-9 w-px bg-border sm:block" />
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-tint-cyan text-accent-cyan">
-                <ShieldCheck className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                  Your role
-                </p>
-                <p className="text-sm font-semibold text-foreground">{activeWorkspace.role}</p>
-              </div>
-            </div>
-            <span className="hidden h-9 w-px bg-border sm:block" />
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-tint-lavender text-accent-violet">
-                <CalendarDays className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                  Reporting window
-                </p>
-                <p className="text-sm font-semibold text-foreground">Last 7 days</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {pendingInvitations && pendingInvitations.length > 0 && (
-          <Card className="border-accent/20 bg-accent-soft/50">
-            <CardHeader className="flex flex-row items-start gap-3 space-y-0">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface text-accent shadow-sm">
-                <MailPlus className="h-4 w-4" />
-              </span>
-              <div className="space-y-1.5">
-                <CardTitle>Pending Workspace Invitations</CardTitle>
-                <CardDescription>
-                  Accept or reject invitations addressed to {session?.user.email}.
-                </CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {pendingInvitations.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/15 bg-surface p-3 shadow-sm"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-tint-lavender text-xs font-semibold text-accent-violet">
-                      {inv.workspaceName.slice(0, 2).toUpperCase()}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {inv.workspaceName} <Badge variant="info">{inv.role}</Badge>
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Invited by {inv.invitedByEmail ?? 'a workspace admin'}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex w-full items-center gap-2 sm:w-auto">
-                    <Button
-                      size="sm"
-                      className="flex-1 sm:flex-none"
-                      onClick={() => void acceptInvitation.mutateAsync(inv.id)}
-                      disabled={acceptInvitation.isPending}
-                    >
-                      Accept
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="flex-1 sm:flex-none"
-                      onClick={() => void rejectInvitation.mutateAsync(inv.id)}
-                      disabled={rejectInvitation.isPending}
-                    >
-                      Reject
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        )}
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {sessionLoading || analyticsLoading
@@ -261,7 +137,7 @@ export default function DashboardPage() {
           <ChartCard
             className="xl:col-span-2"
             title="7-day outreach activity"
-            description="Provider-accepted sends and replies recorded for this workspace."
+            description="Provider-accepted sends and replies recorded for your account."
             action={
               <Link
                 href="/analytics"

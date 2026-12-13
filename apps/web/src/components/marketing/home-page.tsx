@@ -152,7 +152,7 @@ export function HomePage() {
               You add or import those prospects. ColdReach does not search outside databases.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <Link href="/signup" className="sm:w-auto">
+              <Link href="/login" className="sm:w-auto">
                 <Button size="lg" className="m-cta w-full sm:w-auto">
                   Start Free
                 </Button>
@@ -259,7 +259,7 @@ export function HomePage() {
               Bring your leads, campaigns, and email workflow together with ColdReach.
             </p>
           </div>
-          <Link href="/signup">
+          <Link href="/login">
             <Button size="lg" variant="secondary" className="bg-white text-[#4F46E5]">
               Get Started Free
             </Button>

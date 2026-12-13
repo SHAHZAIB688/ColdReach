@@ -3,7 +3,7 @@ import { Module } from '@nestjs/common';
 import { QUEUE_NAMES } from '@coldreach/shared';
 
 import { env } from '../../config/env.js';
-import { WorkspaceModule } from '../workspaces/workspace.module.js';
+import { OwnerModule } from '../owner/owner.module.js';
 import { SendingController } from './sending.controller.js';
 import { SendingService } from './sending.service.js';
 
@@ -20,7 +20,7 @@ function getRedisConnectionOptions(redisUrl: string) {
 
 @Module({
   imports: [
-    WorkspaceModule,
+    OwnerModule,
     BullModule.forRoot({
       connection: getRedisConnectionOptions(env.REDIS_URL),
     }),

@@ -202,7 +202,7 @@ export const SAMPLE_INBOX_THREADS = [
     sender: 'Priya Nair',
     email: 'priya@northstar.example',
     subject: 'Re: Scaling SDR sequences at Northstar',
-    snippet: 'Can you send over a 2-minute overview and pricing tiers?',
+    snippet: 'Can you send over a 2-minute overview and available time slots?',
     time: '1h ago',
     status: 'OPEN',
   },

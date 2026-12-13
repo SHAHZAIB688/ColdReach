@@ -11,25 +11,17 @@ import {
   resolveEncryptionKey,
 } from '../../../common/crypto/credential-cipher.js';
 import type { PrismaService } from '../../../common/prisma/prisma.service.js';
-import type { WorkspaceMembershipContext } from '../../workspaces/workspace.decorators.js';
+import type { OwnerContext } from '../../owner/owner.decorators.js';
 import { EmailAccountService } from '../email-account.service.js';
 import { GmailProviderAdapter } from '../providers/gmail.provider.js';
 import { MicrosoftProviderAdapter } from '../providers/microsoft.provider.js';
 import { SmtpProviderAdapter } from '../providers/smtp.provider.js';
 
-function createActor(): WorkspaceMembershipContext {
+function createActor(): OwnerContext {
   return {
     id: 'mem-1',
     workspaceId: 'ws-1',
     userId: 'user-1',
-    role: 'OWNER',
-    workspace: {
-      id: 'ws-1',
-      name: 'Test Workspace',
-      slug: 'test-workspace',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
   };
 }
 
@@ -124,7 +116,7 @@ describe('EmailAccountService with mocked OAuth and SMTP providers', () => {
       mockFetch,
     );
     const smtp = new SmtpProviderAdapter(() => ({
-      verify: async () => true,
+      verify: async () => true as const,
       sendMail: async () => ({ messageId: 'smtp-1' }) as never,
       close: () => undefined,
     }));

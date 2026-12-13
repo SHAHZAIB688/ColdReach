@@ -26,22 +26,20 @@ const VARIABLES = [
 ];
 
 export function EmailEditor({
-  workspaceId,
   emailAccountId,
   subject,
   bodyText,
   bodyHtml,
   onChange,
 }: {
-  workspaceId: string | null;
   emailAccountId: string | null;
   subject: string;
   bodyText: string;
   bodyHtml: string;
   onChange: (next: { subject: string; bodyText: string; bodyHtml: string }) => void;
 }) {
-  const previewEmail = usePreviewEmail(workspaceId);
-  const sendTestEmail = useSendTestEmail(workspaceId);
+  const previewEmail = usePreviewEmail();
+  const sendTestEmail = useSendTestEmail();
 
   const [tab, setTab] = useState('rich');
   const [preview, setPreview] = useState<PreviewEmailResponse | null>(null);
@@ -90,7 +88,6 @@ export function EmailEditor({
   };
 
   const handleLoadPreview = async () => {
-    if (!workspaceId) return;
     const res = await previewEmail.mutateAsync({
       subject,
       bodyText: bodyText || ' ',
@@ -100,7 +97,7 @@ export function EmailEditor({
   };
 
   const handleSendTest = async () => {
-    if (!workspaceId || !emailAccountId || !testToEmail.trim()) return;
+    if (!emailAccountId || !testToEmail.trim()) return;
     setTestError(null);
     setTestMessage(null);
     try {

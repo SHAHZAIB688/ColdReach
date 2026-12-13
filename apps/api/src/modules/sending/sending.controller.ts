@@ -13,15 +13,8 @@ import {
 import type { ApiSuccess, EmailJobItem, EmailJobStatus } from '@coldreach/shared';
 
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
-import {
-  CurrentMembership,
-  WorkspaceRoles,
-  type WorkspaceMembershipContext,
-} from '../workspaces/workspace.decorators.js';
-import {
-  WorkspaceMemberGuard,
-  WorkspaceRolesGuard,
-} from '../workspaces/workspace.guards.js';
+import { CurrentOwner, type OwnerContext } from '../owner/owner.decorators.js';
+import { OwnerAuthGuard } from '../owner/owner.guards.js';
 import {
   queueEmailJobSchema,
   updateSendingControlsSchema,
@@ -30,92 +23,83 @@ import {
 } from './sending.schemas.js';
 import { SendingService } from './sending.service.js';
 
-@Controller('workspaces/:workspaceId/sending')
-@UseGuards(WorkspaceMemberGuard, WorkspaceRolesGuard)
+@Controller('sending')
+@UseGuards(OwnerAuthGuard)
 export class SendingController {
   constructor(private readonly sendingService: SendingService) {}
 
   @Get('jobs')
   async listJobs(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Query('status') status?: EmailJobStatus,
   ): Promise<ApiSuccess<EmailJobItem[]>> {
-    const data = await this.sendingService.listJobs(membership.workspaceId, status);
+    const data = await this.sendingService.listJobs(owner.workspaceId, status);
     return { data };
   }
 
   @Get('dead-letter')
   async listDeadLetter(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
   ): Promise<ApiSuccess<EmailJobItem[]>> {
-    const data = await this.sendingService.listDeadLetterJobs(membership.workspaceId);
+    const data = await this.sendingService.listDeadLetterJobs(owner.workspaceId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @Post('jobs')
   async queueEmail(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Body(new ZodValidationPipe(queueEmailJobSchema)) dto: QueueEmailJobDto,
   ): Promise<ApiSuccess<EmailJobItem>> {
-    const data = await this.sendingService.queueEmail(membership, dto);
+    const data = await this.sendingService.queueEmail(owner, dto);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN', 'MEMBER')
   @HttpCode(HttpStatus.OK)
   @Post('dead-letter/:jobId/retry')
   async retryDeadLetter(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('jobId') jobId: string,
   ): Promise<ApiSuccess<EmailJobItem>> {
-    const data = await this.sendingService.retryDeadLetterJob(membership, jobId);
+    const data = await this.sendingService.retryDeadLetterJob(owner, jobId);
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN')
   @Patch('accounts/:accountId/controls')
   async updateControls(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('accountId') accountId: string,
     @Body(new ZodValidationPipe(updateSendingControlsSchema))
     dto: UpdateSendingControlsDto,
   ): Promise<ApiSuccess<unknown>> {
     const data = await this.sendingService.updateAccountSendingControls(
-      membership,
+      owner,
       accountId,
       dto,
     );
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN')
   @HttpCode(HttpStatus.OK)
   @Post('accounts/:accountId/pause')
   async pauseAccount(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('accountId') accountId: string,
   ): Promise<ApiSuccess<unknown>> {
-    const data = await this.sendingService.updateAccountSendingControls(
-      membership,
-      accountId,
-      { isPaused: true },
-    );
+    const data = await this.sendingService.updateAccountSendingControls(owner, accountId, {
+      isPaused: true,
+    });
     return { data };
   }
 
-  @WorkspaceRoles('OWNER', 'ADMIN')
   @HttpCode(HttpStatus.OK)
   @Post('accounts/:accountId/resume')
   async resumeAccount(
-    @CurrentMembership() membership: WorkspaceMembershipContext,
+    @CurrentOwner() owner: OwnerContext,
     @Param('accountId') accountId: string,
   ): Promise<ApiSuccess<unknown>> {
-    const data = await this.sendingService.updateAccountSendingControls(
-      membership,
-      accountId,
-      { isPaused: false },
-    );
+    const data = await this.sendingService.updateAccountSendingControls(owner, accountId, {
+      isPaused: false,
+    });
     return { data };
   }
 }

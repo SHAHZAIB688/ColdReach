@@ -6,7 +6,6 @@ const groups = [
     links: [
       { href: '/features', label: 'Features' },
       { href: '/how-it-works', label: 'How it works' },
-      { href: '/pricing', label: 'Pricing' },
     ],
   },
   {
@@ -20,7 +19,7 @@ const groups = [
     title: 'Support',
     links: [
       { href: '/login', label: 'Login' },
-      { href: '/signup', label: 'Sign up' },
+      { href: '/login', label: 'Sign up' },
       { href: '/contact', label: 'Help' },
     ],
   },

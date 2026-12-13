@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ForgotPasswordRequest,
   LoginRequest,
-  RegisterRequest,
   ResetPasswordRequest,
   UpdateAccountRequest,
   VerifyEmailRequest,
@@ -26,20 +25,6 @@ export function useSession() {
       return failureCount < 1;
     },
     staleTime: 30_000,
-  });
-}
-
-export function useRegister() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: RegisterRequest) => authApi.register(input),
-    onSuccess: (data) => {
-      queryClient.setQueryData(AUTH_SESSION_QUERY_KEY, {
-        user: data.user,
-        activeWorkspaceId: data.activeWorkspaceId,
-        workspaces: data.workspaces,
-      });
-    },
   });
 }
 

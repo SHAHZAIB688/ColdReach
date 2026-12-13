@@ -10,39 +10,33 @@ import type {
 
 import { campaignApi } from './campaign-api';
 
-export function useCampaigns(workspaceId: string | null) {
+export function useCampaigns() {
   return useQuery({
-    queryKey: ['workspaces', workspaceId, 'campaigns'],
-    queryFn: () => campaignApi.listCampaigns(workspaceId!),
-    enabled: Boolean(workspaceId),
+    queryKey: ['campaigns'],
+    queryFn: () => campaignApi.listCampaigns(),
   });
 }
 
-export function useCampaignDetail(
-  workspaceId: string | null,
-  campaignId: string | null,
-) {
+export function useCampaignDetail(campaignId: string | null) {
   return useQuery({
-    queryKey: ['workspaces', workspaceId, 'campaigns', campaignId],
-    queryFn: () => campaignApi.getCampaign(workspaceId!, campaignId!),
-    enabled: Boolean(workspaceId) && Boolean(campaignId),
+    queryKey: ['campaigns', campaignId],
+    queryFn: () => campaignApi.getCampaign(campaignId!),
+    enabled: Boolean(campaignId),
   });
 }
 
-export function useCreateCampaign(workspaceId: string | null) {
+export function useCreateCampaign() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateCampaignRequest) =>
-      campaignApi.createCampaign(workspaceId!, input),
+      campaignApi.createCampaign(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'campaigns'],
-      });
+      void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
     },
   });
 }
 
-export function useUpdateCampaign(workspaceId: string | null) {
+export function useUpdateCampaign() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -51,103 +45,89 @@ export function useUpdateCampaign(workspaceId: string | null) {
     }: {
       campaignId: string;
       input: UpdateCampaignRequest;
-    }) => campaignApi.updateCampaign(workspaceId!, campaignId, input),
+    }) => campaignApi.updateCampaign(campaignId, input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'campaigns'],
-      });
+      void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
     },
   });
 }
 
-export function useDuplicateCampaign(workspaceId: string | null) {
+export function useDuplicateCampaign() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (campaignId: string) =>
-      campaignApi.duplicateCampaign(workspaceId!, campaignId),
+      campaignApi.duplicateCampaign(campaignId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'campaigns'],
-      });
+      void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
     },
   });
 }
 
-export function useDeleteCampaign(workspaceId: string | null) {
+export function useDeleteCampaign() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (campaignId: string) =>
-      campaignApi.deleteCampaign(workspaceId!, campaignId),
+      campaignApi.deleteCampaign(campaignId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'campaigns'],
-      });
+      void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
     },
   });
 }
 
-export function useArchiveCampaign(workspaceId: string | null) {
+export function useArchiveCampaign() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (campaignId: string) =>
-      campaignApi.archiveCampaign(workspaceId!, campaignId),
+      campaignApi.archiveCampaign(campaignId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'campaigns'],
-      });
+      void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
     },
   });
 }
 
-export function usePauseCampaign(workspaceId: string | null) {
+export function usePauseCampaign() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (campaignId: string) =>
-      campaignApi.pauseCampaign(workspaceId!, campaignId),
+      campaignApi.pauseCampaign(campaignId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'campaigns'],
-      });
+      void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
     },
   });
 }
 
-export function useResumeCampaign(workspaceId: string | null) {
+export function useResumeCampaign() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (campaignId: string) =>
-      campaignApi.resumeCampaign(workspaceId!, campaignId),
+      campaignApi.resumeCampaign(campaignId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'campaigns'],
-      });
+      void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
     },
   });
 }
 
-export function useLaunchCampaign(workspaceId: string | null) {
+export function useLaunchCampaign() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (campaignId: string) =>
-      campaignApi.launchCampaign(workspaceId!, campaignId),
+      campaignApi.launchCampaign(campaignId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['workspaces', workspaceId, 'campaigns'],
-      });
+      void queryClient.invalidateQueries({ queryKey: ['campaigns'] });
     },
   });
 }
 
-export function usePreviewEmail(workspaceId: string | null) {
+export function usePreviewEmail() {
   return useMutation({
     mutationFn: (input: PreviewEmailRequest) =>
-      campaignApi.previewEmail(workspaceId!, input),
+      campaignApi.previewEmail(input),
   });
 }
 
-export function useSendTestEmail(workspaceId: string | null) {
+export function useSendTestEmail() {
   return useMutation({
     mutationFn: (input: SendTestEmailRequest) =>
-      campaignApi.sendTestEmail(workspaceId!, input),
+      campaignApi.sendTestEmail(input),
   });
 }

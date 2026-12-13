@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  Inject,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -14,8 +15,8 @@ import { IS_PUBLIC_KEY, type RequestWithAuth } from './auth.decorators.js';
 @Injectable()
 export class SessionAuthGuard implements CanActivate {
   constructor(
-    private readonly reflector: Reflector,
-    private readonly prisma: PrismaService,
+    @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(PrismaService) private readonly prisma: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -40,7 +41,6 @@ export class SessionAuthGuard implements CanActivate {
       select: {
         id: true,
         userId: true,
-        activeWorkspaceId: true,
         expiresAt: true,
         user: {
           select: {
@@ -82,7 +82,6 @@ export class SessionAuthGuard implements CanActivate {
     request.authSession = {
       id: session.id,
       userId: session.userId,
-      activeWorkspaceId: session.activeWorkspaceId,
       expiresAt: session.expiresAt,
     };
 

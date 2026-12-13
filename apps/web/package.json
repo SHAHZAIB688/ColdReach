@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "tsx --tsconfig tsconfig.json --test src/__tests__/web.spec.ts",
+    "test": "tsx --tsconfig tsconfig.test.json --test src/__tests__/web.spec.ts",
     "lint": "eslint src next.config.ts",
     "typecheck": "tsc --noEmit"
   },

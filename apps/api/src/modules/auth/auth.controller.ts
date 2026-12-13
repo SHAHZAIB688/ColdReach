@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Inject,
   Patch,
   Post,
   Res,
@@ -28,13 +29,11 @@ import {
 import {
   forgotPasswordSchema,
   loginSchema,
-  registerSchema,
   resetPasswordSchema,
   updateAccountSchema,
   verifyEmailSchema,
   type ForgotPasswordDto,
   type LoginDto,
-  type RegisterDto,
   type ResetPasswordDto,
   type UpdateAccountDto,
   type VerifyEmailDto,
@@ -43,30 +42,7 @@ import { AuthService } from './auth.service.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
-
-  @Public()
-  @Throttle({ default: { ttl: 60_000, limit: 10 } })
-  @Post('register')
-  async register(
-    @Body(new ZodValidationPipe(registerSchema)) dto: RegisterDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<ApiSuccess<AuthSessionResponse & { devVerificationToken?: string }>> {
-    const result = await this.authService.register(dto);
-    res.cookie(
-      env.SESSION_COOKIE_NAME,
-      result.sessionToken,
-      this.authService.getSessionCookieOptions(),
-    );
-    return {
-      data: {
-        ...result.session,
-        ...(result.devVerificationToken
-          ? { devVerificationToken: result.devVerificationToken }
-          : {}),
-      },
-    };
-  }
+  constructor(@Inject(AuthService) private readonly authService: AuthService) {}
 
   @Public()
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
@@ -97,11 +73,8 @@ export class AuthController {
   }
 
   @Get('me')
-  async me(
-    @CurrentUser() user: AuthUser,
-    @CurrentSession() session: AuthenticatedSession,
-  ): Promise<ApiSuccess<AuthSessionResponse>> {
-    const data = await this.authService.getSessionState(user, session.activeWorkspaceId);
+  async me(@CurrentUser() user: AuthUser): Promise<ApiSuccess<AuthSessionResponse>> {
+    const data = await this.authService.getSessionState(user);
     return { data };
   }
 

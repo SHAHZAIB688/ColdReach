@@ -31,7 +31,7 @@ export default function FeaturesPage() {
           <FeatureGrid />
         </div>
         <div className="mt-10">
-          <Link href="/signup">
+          <Link href="/login">
             <Button>Start Free</Button>
           </Link>
         </div>

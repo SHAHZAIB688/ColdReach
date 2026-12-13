@@ -12,30 +12,28 @@ All persisted instants use PostgreSQL `timestamptz(3)`. PostgreSQL stores these
 values as instants (independent of the original offset); applications should
 serialize and display them in UTC unless a user-selected display timezone applies.
 
-## Tenant isolation and relations
+## Data scoping and relations
 
 `User` is a global identity. `Session` belongs to a user and stores only a unique
 hash of an opaque session token. Authentication provider accounts are intentionally
 not modeled before an authentication implementation is selected.
 
-`Workspace` is the tenant root and is scoped by its own primary key. Every
-workspace-owned model other than that root has a required `workspaceId`, including
-join, job, event, usage, audit, and billing records. Memberships connect a global
-user to a workspace and carry the tenant role.
-Invitations are workspace-scoped and can only be created by an existing member of
-that same workspace.
+`Workspace` is the data root for the single owner and is scoped by its own primary
+key. Every workspace-owned model other than that root has a required `workspaceId`,
+including join, job, event, usage, and audit records. A `WorkspaceMember` connects
+the owner user to their workspace.
 
-Tenant-owned entities publish compound unique keys containing `(id, workspaceId)`.
-Relations between tenant-owned entities reference those compound keys, making
-cross-workspace references invalid at the database layer rather than relying only
-on application filters. This applies to leads and lists, campaigns and their lead
-lists/accounts, sequence steps and campaigns, campaign enrollment and jobs, and
+Workspace-owned entities publish compound unique keys containing `(id, workspaceId)`.
+Relations between workspace-owned entities reference those compound keys, keeping
+references consistent at the database layer rather than relying only on application
+filters. This applies to leads and lists, campaigns and their lead lists/accounts,
+sequence steps and campaigns, campaign enrollment and jobs, and
 conversations/messages and their leads/accounts.
 
 Relationship outline:
 
-- Workspace → members, invitations, leads, lead lists, email accounts, campaigns,
-  suppressions, billing, usage, and audit records.
+- Workspace → members, leads, lead lists, email accounts, campaigns,
+  suppressions, usage, and audit records.
 - Lead ↔ LeadList through `LeadListMember`; a lead can be enrolled in campaigns
   through `CampaignLead`.
 - Campaign → optional lead list and sending account; Campaign → one Sequence →
@@ -43,19 +41,17 @@ Relationship outline:
 - EmailJob → optional SequenceStep and sending account; EmailEvents record
   provider/job activity.
 - Conversation → one workspace lead and sending account → EmailMessages.
-- Subscription is one-per-workspace; UsageRecords and AuditLogs are
-  workspace-scoped append-oriented records.
+- UsageRecords and AuditLogs are workspace-scoped append-oriented records.
 
 ## Deletion behavior
 
-Deleting a workspace cascades its tenant data. Removing a lead, list, campaign,
+Deleting a workspace cascades its data. Removing a lead, list, campaign,
 sequence, conversation, or sending account cascades dependent membership,
 enrollment, step, job, and message records as appropriate. Treat sending accounts
 and referenced lead lists as archive/disconnect-only in application workflows
 unless the user confirms the associated campaign and conversation history should
-also be deleted. Removing a membership cascades invitations created by that member.
-Global users cannot be deleted while they are workspace members; remove
-memberships explicitly first.
+also be deleted. Global users cannot be deleted while they are workspace members;
+remove memberships explicitly first.
 
 Sessions cascade when their user is deleted. Events cascade with their referenced
 job/message, while audit records remain until their workspace is deleted. Deleting
@@ -75,7 +71,7 @@ credential payloads in event/audit metadata. Credential encryption/decryption an
 key rotation are not implemented in this phase.
 
 Lead/contact addresses and message bodies are necessary product data and remain
-tenant-scoped. Avoid copying message content into events, usage rows, or audit
+workspace-scoped. Avoid copying message content into events, usage rows, or audit
 metadata. Retention, export, erasure, and a platform-wide suppression policy need
 explicit product/compliance decisions; the current suppression model is
 workspace-scoped.

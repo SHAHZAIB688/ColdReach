@@ -4,7 +4,6 @@ import type {
   AuthUser,
   ForgotPasswordRequest,
   LoginRequest,
-  RegisterRequest,
   ResetPasswordRequest,
   UpdateAccountRequest,
   VerifyEmailRequest,
@@ -12,18 +11,8 @@ import type {
 
 import { apiFetch } from '@/lib/api-client';
 
-export type RegisterResponse = AuthSessionResponse & {
-  devVerificationToken?: string;
-};
-
 export const authApi = {
   getSession: () => apiFetch<AuthSessionResponse>('auth/me'),
-
-  register: (input: RegisterRequest) =>
-    apiFetch<RegisterResponse>('auth/register', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
 
   login: (input: LoginRequest) =>
     apiFetch<AuthSessionResponse>('auth/login', {
