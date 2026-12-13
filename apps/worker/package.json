@@ -7,7 +7,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "build": "nest build",
-    "test": "tsx --tsconfig tsconfig.json --test src/__tests__/worker.spec.ts src/verification/__tests__/verification.spec.ts",
+    "test": "tsx --tsconfig tsconfig.json --test src/__tests__/worker.spec.ts src/verification/__tests__/verification.spec.ts src/discovery/__tests__/overpass.provider.spec.ts",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit -p tsconfig.build.json"
   },

@@ -24,18 +24,17 @@ export class EmailVerificationProcessor extends WorkerHost {
   async process(
     job: Job<EmailVerificationJobPayload>,
   ): Promise<EmailVerificationOutput> {
-    const { workspaceId, leadId, email } = job.data;
+    const { leadId, email } = job.data;
     const output = await this.verifier.verify(email);
 
     await this.prisma.client.$transaction(async (tx) => {
       await tx.lead.updateMany({
-        where: { id: leadId, workspaceId },
+        where: { id: leadId },
         data: { verificationStatus: output.status },
       });
 
       const result = await tx.emailVerificationResult.create({
         data: {
-          workspaceId,
           leadId,
           email: email.trim().toLowerCase(),
           status: output.status,
@@ -52,7 +51,6 @@ export class EmailVerificationProcessor extends WorkerHost {
 
       await tx.usageRecord.create({
         data: {
-          workspaceId,
           metric: 'EMAIL_VERIFIED',
           quantity: 1,
           unit: 'verification',

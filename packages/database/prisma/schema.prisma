@@ -7,21 +7,6 @@ datasource db {
   provider = "postgresql"
 }
 
-enum WorkspaceRole {
-  OWNER
-  ADMIN
-  MEMBER
-  VIEWER
-}
-
-enum InvitationStatus {
-  PENDING
-  ACCEPTED
-  REJECTED
-  REVOKED
-  EXPIRED
-}
-
 enum LeadStatus {
   NEW
   CONTACTED
@@ -37,6 +22,19 @@ enum LeadVerificationStatus {
   INVALID
   RISKY
   UNKNOWN
+}
+
+enum DiscoveryJobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum DiscoveryReviewStatus {
+  NEW
+  REVIEWED
+  IGNORED
 }
 
 enum EmailProvider {
@@ -125,15 +123,6 @@ enum SuppressionReason {
   MANUAL
 }
 
-enum SubscriptionStatus {
-  TRIALING
-  ACTIVE
-  PAST_DUE
-  CANCELED
-  INCOMPLETE
-  PAUSED
-}
-
 enum UsageMetric {
   EMAIL_SENT
   LEAD_STORED
@@ -156,18 +145,20 @@ model User {
   passwordResetTokens     PasswordResetToken[]
   oauthStates             OAuthState[]
   auditLogs               AuditLog[]
+  savedCountries          String[]                @default([])
+  discoveryJobs           DiscoveryJob[]
+  discoveryResults        DiscoveryResult[]
 
   @@index([createdAt])
 }
 
 model Session {
-  id                String   @id @default(cuid())
-  userId            String
-  tokenHash         String   @unique
-  activeWorkspaceId String?
-  expiresAt         DateTime @db.Timestamptz(3)
-  createdAt         DateTime @default(now()) @db.Timestamptz(3)
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
   @@index([expiresAt])
@@ -201,139 +192,155 @@ model PasswordResetToken {
 }
 
 model Workspace {
-  id              String            @id @default(cuid())
-  name            String
-  slug            String            @unique
-  isSuspended     Boolean           @default(false)
-  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
-  members         WorkspaceMember[]
-  invitations     Invitation[]
-  leads           Lead[]
-  leadLists       LeadList[]
-  emailAccounts             EmailAccount[]
-  oauthStates               OAuthState[]
-  campaigns                 Campaign[]
-  emailVerificationResults  EmailVerificationResult[]
-  sequences       Sequence[]
-  sequenceSteps   SequenceStep[]
-  campaignLeads   CampaignLead[]
-  emailJobs       EmailJob[]
-  emailEvents     EmailEvent[]
-  conversations   Conversation[]
-  emailMessages   EmailMessage[]
-  suppressions    Suppression[]
-  subscription    Subscription?
-  invoices        Invoice[]
-  usageRecords    UsageRecord[]
-  auditLogs       AuditLog[]
-  leadListMembers LeadListMember[]
+  id          String            @id @default(cuid())
+  name        String
+  slug        String            @unique
+  isSuspended Boolean           @default(false)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
+  members     WorkspaceMember[]
+  auditLogs   AuditLog[]
 
   @@index([createdAt])
 }
 
 model WorkspaceMember {
-  id          String        @id @default(cuid())
+  id          String     @id @default(cuid())
   workspaceId String
   userId      String
-  role        WorkspaceRole @default(MEMBER)
-  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
-  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
-  invitations Invitation[]  @relation("InvitationInvitedBy")
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Restrict)
   auditLogs   AuditLog[]
 
   @@unique([workspaceId, userId])
-  @@unique([id, workspaceId])
   @@index([userId])
-  @@index([workspaceId, role])
-}
-
-model Invitation {
-  id                String           @id @default(cuid())
-  workspaceId       String
-  invitedByMemberId String
-  email             String
-  role              WorkspaceRole    @default(MEMBER)
-  tokenHash         String           @unique
-  status            InvitationStatus @default(PENDING)
-  expiresAt         DateTime         @db.Timestamptz(3)
-  acceptedAt        DateTime?        @db.Timestamptz(3)
-  rejectedAt        DateTime?        @db.Timestamptz(3)
-  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
-  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  invitedBy         WorkspaceMember  @relation("InvitationInvitedBy", fields: [invitedByMemberId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-
-  @@index([workspaceId, email, status])
-  @@index([workspaceId, expiresAt])
+  @@index([workspaceId])
 }
 
 model Lead {
-  id                 String                 @id @default(cuid())
-  workspaceId        String
-  email              String
-  firstName          String?
-  lastName           String?
-  companyName        String?
-  jobTitle           String?
-  website            String?
-  country            String?
-  linkedinUrl        String?
-  status             LeadStatus             @default(NEW)
-  verificationStatus LeadVerificationStatus @default(UNVERIFIED)
-  tags               String[]               @default([])
-  customFields       Json?
-  lastContactedAt    DateTime?              @db.Timestamptz(3)
-  createdAt          DateTime               @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime               @updatedAt @db.Timestamptz(3)
-  workspace          Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  id                  String                    @id @default(cuid())
+  email               String
+  firstName           String?
+  lastName            String?
+  companyName         String?
+  jobTitle            String?
+  website             String?
+  country             String?
+  linkedinUrl         String?
+  status              LeadStatus                @default(NEW)
+  verificationStatus  LeadVerificationStatus    @default(UNVERIFIED)
+  tags                String[]                  @default([])
+  customFields        Json?
+  lastContactedAt     DateTime?                 @db.Timestamptz(3)
+  createdAt           DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime                  @updatedAt @db.Timestamptz(3)
   listMemberships     LeadListMember[]
   campaignLinks       CampaignLead[]
   conversations       Conversation[]
   verificationResults EmailVerificationResult[]
+  discoveryResults    DiscoveryResult[]
 
-  @@unique([workspaceId, email])
-  @@unique([id, workspaceId])
-  @@index([workspaceId, status, createdAt])
-  @@index([workspaceId, verificationStatus])
-  @@index([workspaceId, country])
-  @@index([workspaceId, companyName])
+  @@unique([email])
+  @@index([status, createdAt])
+  @@index([verificationStatus])
+  @@index([country])
+  @@index([companyName])
+}
+
+model DiscoveryJob {
+  id                    String             @id @default(cuid())
+  userId                String
+  status                DiscoveryJobStatus @default(PENDING)
+  configuration         Json
+  progress              Int                @default(0)
+  currentLocation       String?
+  totalCountries        Int
+  completedCountries    Int                @default(0)
+  businessesFound       Int                @default(0)
+  newLeadsSaved         Int                @default(0)
+  duplicatesSkipped     Int                @default(0)
+  publicContactDetailsFound Int             @default(0)
+  enrichmentSuccesses   Int                @default(0)
+  verificationResults   Int                @default(0)
+  failedRequests        Int                @default(0)
+  errorMessage          String?
+  createdAt             DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime           @updatedAt @db.Timestamptz(3)
+  completedAt           DateTime?          @db.Timestamptz(3)
+  user                  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  results               DiscoveryResult[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model DiscoveryResult {
+  id            String        @id @default(cuid())
+  userId        String
+  jobId         String?
+  source        String        @default("openstreetmap")
+  sourceType    String
+  sourceId      String
+  name          String
+  countryCode   String
+  countryName   String
+  region        String?
+  city          String?
+  postalCode    String?
+  address       String?
+  category      String
+  website       String?
+  email         String?
+  phone         String?
+  latitude      Float?
+  longitude     Float?
+  score         Int           @default(0)
+  reviewStatus  DiscoveryReviewStatus @default(NEW)
+  leadId        String?
+  firstFoundAt  DateTime      @default(now()) @db.Timestamptz(3)
+  lastFoundAt   DateTime      @default(now()) @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job           DiscoveryJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  lead          Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, source, sourceId])
+  @@index([userId, countryCode, city])
+  @@index([userId, category, score])
+  @@index([jobId])
+  @@index([leadId])
 }
 
 model LeadList {
   id          String           @id @default(cuid())
-  workspaceId String
   name        String
   description String?
   createdAt   DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
-  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   members     LeadListMember[]
   campaigns   Campaign[]
 
-  @@unique([workspaceId, name])
-  @@unique([id, workspaceId])
-  @@index([workspaceId, createdAt])
+  @@unique([name])
+  @@index([createdAt])
 }
 
 model LeadListMember {
-  id          String    @id @default(cuid())
-  workspaceId String
-  leadListId  String
-  leadId      String
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  leadList    LeadList  @relation(fields: [leadListId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-  lead        Lead      @relation(fields: [leadId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  id         String   @id @default(cuid())
+  leadListId String
+  leadId     String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  leadList   LeadList @relation(fields: [leadListId], references: [id], onDelete: Cascade)
+  lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
-  @@unique([workspaceId, leadListId, leadId])
-  @@index([workspaceId, leadId])
+  @@unique([leadListId, leadId])
+  @@index([leadId])
 }
 
 model EmailAccount {
   id                    String             @id @default(cuid())
-  workspaceId           String
   provider              EmailProvider
   emailAddress          String
   displayName           String?
@@ -354,36 +361,31 @@ model EmailAccount {
   isPaused              Boolean            @default(false)
   createdAt             DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime           @updatedAt @db.Timestamptz(3)
-  workspace             Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   campaigns             Campaign[]
   emailJobs             EmailJob[]
   conversations         Conversation[]
   emailMessages         EmailMessage[]
 
-  @@unique([workspaceId, emailAddress])
-  @@unique([id, workspaceId])
-  @@index([workspaceId, status])
+  @@unique([emailAddress])
+  @@index([status])
 }
 
 model OAuthState {
-  id          String        @id @default(cuid())
-  workspaceId String
-  userId      String
-  provider    EmailProvider
-  stateHash   String        @unique
-  expiresAt   DateTime      @db.Timestamptz(3)
-  usedAt      DateTime?     @db.Timestamptz(3)
-  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
-  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String        @id @default(cuid())
+  userId    String
+  provider  EmailProvider
+  stateHash String        @unique
+  expiresAt DateTime      @db.Timestamptz(3)
+  usedAt    DateTime?     @db.Timestamptz(3)
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([workspaceId, provider, expiresAt])
+  @@index([provider, expiresAt])
   @@index([expiresAt])
 }
 
 model Campaign {
   id                 String         @id @default(cuid())
-  workspaceId        String
   leadListId         String?
   emailAccountId     String?
   name               String
@@ -397,83 +399,70 @@ model Campaign {
   sendingDays        Int[]          @default([1, 2, 3, 4, 5])
   dailyLimit         Int            @default(50)
   createdAt          DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
-  workspace      Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  leadList       LeadList?      @relation(fields: [leadListId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-  emailAccount   EmailAccount?  @relation(fields: [emailAccountId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-  sequence       Sequence?
-  leads          CampaignLead[]
-  emailJobs      EmailJob[]
+  updatedAt          DateTime       @updatedAt @db.Timestamptz(3)
+  leadList           LeadList?      @relation(fields: [leadListId], references: [id], onDelete: Cascade)
+  emailAccount       EmailAccount?  @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  sequence           Sequence?
+  leads              CampaignLead[]
+  emailJobs          EmailJob[]
 
-  @@unique([id, workspaceId])
-  @@index([workspaceId, status, createdAt])
-  @@index([workspaceId, scheduledAt])
+  @@index([status, createdAt])
+  @@index([scheduledAt])
 }
 
 model Sequence {
-  id          String         @id @default(cuid())
-  workspaceId String
-  campaignId  String         @unique
-  name        String
-  status      SequenceStatus @default(DRAFT)
-  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime       @updatedAt @db.Timestamptz(3)
-  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  campaign    Campaign       @relation(fields: [campaignId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-  steps       SequenceStep[]
+  id         String         @id @default(cuid())
+  campaignId String         @unique
+  name       String
+  status     SequenceStatus @default(DRAFT)
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @db.Timestamptz(3)
+  campaign   Campaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  steps      SequenceStep[]
 
-  @@unique([campaignId, workspaceId])
-  @@unique([id, workspaceId, campaignId])
-  @@index([workspaceId, status])
+  @@index([status])
 }
 
 model SequenceStep {
-  id          String     @id @default(cuid())
-  workspaceId String
-  campaignId  String
-  sequenceId  String
-  position    Int
-  delayDays   Int        @default(0)
-  subject     String
-  bodyText    String
-  bodyHtml    String?
-  enabled     Boolean    @default(true)
-  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
-  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  sequence    Sequence   @relation(fields: [sequenceId, workspaceId, campaignId], references: [id, workspaceId, campaignId], onDelete: Cascade)
-  emailJobs   EmailJob[]
+  id         String     @id @default(cuid())
+  campaignId String
+  sequenceId String
+  position   Int
+  delayDays  Int        @default(0)
+  subject    String
+  bodyText   String
+  bodyHtml   String?
+  enabled    Boolean    @default(true)
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime   @updatedAt @db.Timestamptz(3)
+  sequence   Sequence   @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  emailJobs  EmailJob[]
 
-  @@unique([workspaceId, sequenceId, position])
-  @@unique([id, workspaceId, campaignId])
-  @@index([workspaceId, campaignId])
+  @@unique([sequenceId, position])
+  @@index([campaignId])
 }
 
 model CampaignLead {
   id                  String             @id @default(cuid())
-  workspaceId         String
   campaignId          String
   leadId              String
   status              CampaignLeadStatus @default(PENDING)
   currentStepPosition Int                @default(0)
   enrolledAt          DateTime           @default(now()) @db.Timestamptz(3)
-  completedAt DateTime?          @db.Timestamptz(3)
-  createdAt   DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime           @updatedAt @db.Timestamptz(3)
-  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  campaign    Campaign           @relation(fields: [campaignId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-  lead        Lead               @relation(fields: [leadId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-  emailJobs   EmailJob[]
+  completedAt         DateTime?          @db.Timestamptz(3)
+  createdAt           DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime           @updatedAt @db.Timestamptz(3)
+  campaign            Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  lead                Lead               @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  emailJobs           EmailJob[]
 
-  @@unique([workspaceId, campaignId, leadId])
-  @@unique([id, workspaceId, campaignId])
-  @@index([workspaceId, campaignId, status])
-  @@index([workspaceId, leadId])
+  @@unique([campaignId, leadId])
+  @@index([campaignId, status])
+  @@index([leadId])
 }
 
 model EmailJob {
   id               String         @id @default(cuid())
-  workspaceId      String
   campaignId       String?
   campaignLeadId   String?
   emailAccountId   String?
@@ -492,23 +481,20 @@ model EmailJob {
   lastErrorMessage String?
   createdAt        DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime       @updatedAt @db.Timestamptz(3)
-  workspace        Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  campaign         Campaign?      @relation(fields: [campaignId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-  campaignLead     CampaignLead?  @relation(fields: [campaignLeadId, workspaceId, campaignId], references: [id, workspaceId, campaignId], onDelete: Cascade)
-  emailAccount     EmailAccount?  @relation(fields: [emailAccountId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-  sequenceStep     SequenceStep?  @relation(fields: [sequenceStepId, workspaceId, campaignId], references: [id, workspaceId, campaignId], onDelete: Cascade)
+  campaign         Campaign?      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaignLead     CampaignLead?  @relation(fields: [campaignLeadId], references: [id], onDelete: Cascade)
+  emailAccount     EmailAccount?  @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+  sequenceStep     SequenceStep?  @relation(fields: [sequenceStepId], references: [id], onDelete: Cascade)
   events           EmailEvent[]
 
-  @@unique([workspaceId, idempotencyKey])
-  @@unique([id, workspaceId])
-  @@index([workspaceId, status, scheduledAt])
-  @@index([workspaceId, campaignId, status])
-  @@index([workspaceId, emailAccountId, status, processedAt])
+  @@unique([idempotencyKey])
+  @@index([status, scheduledAt])
+  @@index([campaignId, status])
+  @@index([emailAccountId, status, processedAt])
 }
 
 model EmailEvent {
   id              String         @id @default(cuid())
-  workspaceId     String
   emailJobId      String?
   emailMessageId  String?
   providerEventId String?
@@ -516,19 +502,17 @@ model EmailEvent {
   occurredAt      DateTime       @db.Timestamptz(3)
   metadata        Json?
   createdAt       DateTime       @default(now()) @db.Timestamptz(3)
-  workspace       Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  emailJob        EmailJob?      @relation(fields: [emailJobId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-  emailMessage    EmailMessage?  @relation(fields: [emailMessageId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  emailJob        EmailJob?      @relation(fields: [emailJobId], references: [id], onDelete: Cascade)
+  emailMessage    EmailMessage?  @relation(fields: [emailMessageId], references: [id], onDelete: Cascade)
 
-  @@unique([workspaceId, providerEventId])
-  @@index([workspaceId, type, occurredAt])
-  @@index([workspaceId, emailJobId, occurredAt])
-  @@index([workspaceId, emailMessageId])
+  @@unique([providerEventId])
+  @@index([type, occurredAt])
+  @@index([emailJobId, occurredAt])
+  @@index([emailMessageId])
 }
 
 model Conversation {
   id               String             @id @default(cuid())
-  workspaceId      String
   leadId           String
   emailAccountId   String
   campaignId       String?
@@ -540,21 +524,18 @@ model Conversation {
   lastMessageAt    DateTime?          @db.Timestamptz(3)
   createdAt        DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt        DateTime           @updatedAt @db.Timestamptz(3)
-  workspace        Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  lead             Lead               @relation(fields: [leadId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
-  emailAccount     EmailAccount       @relation(fields: [emailAccountId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  lead             Lead               @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  emailAccount     EmailAccount       @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
   messages         EmailMessage[]
 
-  @@unique([id, workspaceId, emailAccountId])
-  @@unique([workspaceId, emailAccountId, providerThreadId])
-  @@index([workspaceId, status, lastMessageAt])
-  @@index([workspaceId, isRead, lastMessageAt])
-  @@index([workspaceId, leadId])
+  @@unique([emailAccountId, providerThreadId])
+  @@index([status, lastMessageAt])
+  @@index([isRead, lastMessageAt])
+  @@index([leadId])
 }
 
 model EmailMessage {
   id                String             @id @default(cuid())
-  workspaceId       String
   emailAccountId    String
   conversationId    String
   providerMessageId String?
@@ -566,92 +547,37 @@ model EmailMessage {
   textBody          String?
   sentAt            DateTime?          @db.Timestamptz(3)
   createdAt         DateTime           @default(now()) @db.Timestamptz(3)
-  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  conversation      Conversation       @relation(fields: [conversationId, workspaceId, emailAccountId], references: [id, workspaceId, emailAccountId], onDelete: Cascade)
-  emailAccount      EmailAccount       @relation(fields: [emailAccountId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  conversation      Conversation       @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  emailAccount      EmailAccount       @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
   events            EmailEvent[]
 
-  @@unique([workspaceId, emailAccountId, providerMessageId])
-  @@unique([id, workspaceId])
-  @@index([workspaceId, conversationId, createdAt])
-  @@index([workspaceId, sentAt])
+  @@unique([emailAccountId, providerMessageId])
+  @@index([conversationId, createdAt])
+  @@index([sentAt])
 }
 
 model Suppression {
-  id          String            @id @default(cuid())
-  workspaceId String
-  email       String
-  reason      SuppressionReason
-  source      String?
-  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
-  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  id        String            @id @default(cuid())
+  email     String
+  reason    SuppressionReason
+  source    String?
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
 
-  @@unique([workspaceId, email])
-  @@index([workspaceId, reason, createdAt])
-}
-
-model Subscription {
-  id                     String             @id @default(cuid())
-  workspaceId            String             @unique
-  provider               String
-  providerCustomerId     String?
-  providerSubscriptionId String?
-  planId                 String
-  status                 SubscriptionStatus @default(INCOMPLETE)
-  currentPeriodStart     DateTime?          @db.Timestamptz(3)
-  currentPeriodEnd       DateTime?          @db.Timestamptz(3)
-  cancelAtPeriodEnd      Boolean            @default(false)
-  createdAt              DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt              DateTime           @updatedAt @db.Timestamptz(3)
-  workspace              Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerCustomerId])
-  @@unique([provider, providerSubscriptionId])
-  @@index([status, currentPeriodEnd])
-}
-
-model Invoice {
-  id                String    @id @default(cuid())
-  workspaceId       String
-  subscriptionId    String?
-  provider          String
-  providerInvoiceId String
-  amountCents       Int
-  currency          String    @default("usd")
-  status            String
-  hostedInvoiceUrl  String?
-  periodStart       DateTime? @db.Timestamptz(3)
-  periodEnd         DateTime? @db.Timestamptz(3)
-  issuedAt          DateTime  @default(now()) @db.Timestamptz(3)
-  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-
-  @@unique([provider, providerInvoiceId])
-  @@index([workspaceId, issuedAt])
-}
-
-model BillingWebhookEvent {
-  id              String   @id @default(cuid())
-  provider        String
-  providerEventId String
-  eventType       String
-  processedAt     DateTime @default(now()) @db.Timestamptz(3)
-
-  @@unique([provider, providerEventId])
+  @@unique([email])
+  @@index([reason, createdAt])
 }
 
 model UsageRecord {
-  id          String      @id @default(cuid())
-  workspaceId String
-  metric      UsageMetric
-  quantity    Decimal     @db.Decimal(20, 6)
-  unit        String
-  sourceId    String?
-  occurredAt  DateTime    @default(now()) @db.Timestamptz(3)
-  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
-  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  id         String      @id @default(cuid())
+  metric     UsageMetric
+  quantity   Decimal     @db.Decimal(20, 6)
+  unit       String
+  sourceId   String?
+  occurredAt DateTime    @default(now()) @db.Timestamptz(3)
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
 
-  @@unique([workspaceId, metric, sourceId])
-  @@index([workspaceId, metric, occurredAt])
+  @@unique([metric, sourceId])
+  @@index([metric, occurredAt])
 }
 
 model AuditLog {
@@ -678,7 +604,6 @@ model AuditLog {
 
 model EmailVerificationResult {
   id           String                 @id @default(cuid())
-  workspaceId  String
   leadId       String
   email        String
   status       LeadVerificationStatus
@@ -691,11 +616,10 @@ model EmailVerificationResult {
   isRoleBased  Boolean                @default(false)
   reason       String?
   checkedAt    DateTime               @default(now()) @db.Timestamptz(3)
-  workspace    Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  lead         Lead                   @relation(fields: [leadId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  lead         Lead                   @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
-  @@index([workspaceId, leadId, checkedAt])
-  @@index([workspaceId, status, checkedAt])
+  @@index([leadId, checkedAt])
+  @@index([status, checkedAt])
 }
 
 model PlatformSetting {
@@ -703,8 +627,6 @@ model PlatformSetting {
   registrationEnabled       Boolean  @default(true)
   emailVerificationRequired Boolean  @default(true)
   maintenanceMode           Boolean  @default(false)
-  defaultPlanId             String   @default("free")
-  maxWorkspacesPerUser      Int      @default(5)
   supportEmail              String   @default("support@coldreach.app")
   updatedByUserId           String?
   updatedAt                 DateTime @default(now()) @updatedAt @db.Timestamptz(3)

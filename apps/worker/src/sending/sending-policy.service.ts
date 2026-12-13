@@ -4,7 +4,6 @@ import { PrismaService } from '../common/prisma.service.js';
 
 export interface AccountSendingConfig {
   id: string;
-  workspaceId: string;
   status: string;
   isPaused: boolean;
   dailySendLimit: number;
@@ -99,15 +98,12 @@ export class SendingPolicyService {
   }
 
   async validateSafetyBeforeSend(
-    workspaceId: string,
     rawEmail: string,
   ): Promise<SafetyCheckResult> {
     const email = rawEmail.trim().toLowerCase();
 
     const suppressed = await this.prisma.client.suppression.findUnique({
-      where: {
-        workspaceId_email: { workspaceId, email },
-      },
+      where: { email },
       select: { reason: true },
     });
     if (suppressed) {
@@ -119,9 +115,7 @@ export class SendingPolicyService {
     }
 
     const lead = await this.prisma.client.lead.findUnique({
-      where: {
-        workspaceId_email: { workspaceId, email },
-      },
+      where: { email },
       select: { status: true, verificationStatus: true },
     });
     if (lead) {
@@ -205,7 +199,6 @@ export class SendingPolicyService {
     const [hourlyCount, dailyCount] = await Promise.all([
       this.prisma.client.emailJob.count({
         where: {
-          workspaceId: account.workspaceId,
           emailAccountId: account.id,
           status: 'SENT',
           processedAt: { gte: oneHourAgo },
@@ -213,7 +206,6 @@ export class SendingPolicyService {
       }),
       this.prisma.client.emailJob.count({
         where: {
-          workspaceId: account.workspaceId,
           emailAccountId: account.id,
           status: 'SENT',
           processedAt: { gte: oneDayAgo },

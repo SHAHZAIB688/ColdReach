@@ -26,7 +26,6 @@ export interface SequenceStepItem {
 
 export interface CampaignSummaryItem {
   id: string;
-  workspaceId: string;
   name: string;
   status: CampaignStatus;
   leadListId: string | null;

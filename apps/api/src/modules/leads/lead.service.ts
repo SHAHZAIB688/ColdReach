@@ -47,7 +47,6 @@ function normalizeTags(tags?: string[]): string[] {
 
 const leadSelect = {
   id: true,
-  workspaceId: true,
   email: true,
   firstName: true,
   lastName: true,
@@ -84,7 +83,6 @@ export class LeadService {
   private mapLead(row: SelectedLead): LeadItem {
     return {
       id: row.id,
-      workspaceId: row.workspaceId,
       email: row.email,
       firstName: row.firstName,
       lastName: row.lastName,
@@ -110,13 +108,12 @@ export class LeadService {
   }
 
   private buildWhere(
-    workspaceId: string,
     query: Pick<
       ListLeadsQueryDto,
       'search' | 'status' | 'verificationStatus' | 'country' | 'tag' | 'listId'
     >,
   ): Prisma.LeadWhereInput {
-    const where: Prisma.LeadWhereInput = { workspaceId };
+    const where: Prisma.LeadWhereInput = {};
 
     if (query.status) {
       where.status = query.status;
@@ -133,7 +130,6 @@ export class LeadService {
     if (query.listId) {
       where.listMemberships = {
         some: {
-          workspaceId,
           leadListId: query.listId,
         },
       };
@@ -153,33 +149,28 @@ export class LeadService {
     return where;
   }
 
-  private async validateWorkspaceListIds(
-    workspaceId: string,
-    listIds: string[],
-  ): Promise<string[]> {
+  private async validateListIds(listIds: string[]): Promise<string[]> {
     const uniqueIds = Array.from(new Set(listIds));
     if (uniqueIds.length === 0) return [];
 
     const existing = await this.prisma.client.leadList.findMany({
       where: {
-        workspaceId,
         id: { in: uniqueIds },
       },
       select: { id: true },
     });
 
     if (existing.length !== uniqueIds.length) {
-      throw new BadRequestException('One or more lead lists do not belong to this workspace.');
+      throw new BadRequestException('One or more lead lists do not exist.');
     }
 
     return uniqueIds;
   }
 
   async listLeads(
-    workspaceId: string,
     query: ListLeadsQueryDto,
   ): Promise<PaginatedResponse<LeadItem>> {
-    const where = this.buildWhere(workspaceId, query);
+    const where = this.buildWhere(query);
     const skip = (query.page - 1) * query.pageSize;
 
     const [totalItems, rows] = await Promise.all([
@@ -204,9 +195,9 @@ export class LeadService {
     };
   }
 
-  async getLead(workspaceId: string, leadId: string): Promise<LeadItem> {
+  async getLead(leadId: string): Promise<LeadItem> {
     const lead = await this.prisma.client.lead.findUnique({
-      where: { id_workspaceId: { id: leadId, workspaceId } },
+      where: { id: leadId },
       select: leadSelect,
     });
 
@@ -223,16 +214,16 @@ export class LeadService {
   ): Promise<LeadItem> {
     const email = normalizeEmail(dto.email);
     const existing = await this.prisma.client.lead.findUnique({
-      where: { workspaceId_email: { workspaceId: actor.workspaceId, email } },
+      where: { email },
       select: { id: true },
     });
 
     if (existing) {
-      throw new ConflictException(`A lead with email "${email}" already exists in this workspace.`);
+      throw new ConflictException(`A lead with email "${email}" already exists.`);
     }
 
     const validListIds = dto.listIds
-      ? await this.validateWorkspaceListIds(actor.workspaceId, dto.listIds)
+      ? await this.validateListIds(dto.listIds)
       : [];
 
     const tags = normalizeTags(dto.tags);
@@ -240,7 +231,6 @@ export class LeadService {
     const created = await this.prisma.client.$transaction(async (tx) => {
       const lead = await tx.lead.create({
         data: {
-          workspaceId: actor.workspaceId,
           email,
           firstName: dto.firstName ?? null,
           lastName: dto.lastName ?? null,
@@ -259,7 +249,6 @@ export class LeadService {
             ? {
                 listMemberships: {
                   create: validListIds.map((leadListId) => ({
-                    workspaceId: actor.workspaceId,
                     leadListId,
                   })),
                 },
@@ -293,7 +282,7 @@ export class LeadService {
     dto: UpdateLeadDto,
   ): Promise<LeadItem> {
     const existing = await this.prisma.client.lead.findUnique({
-      where: { id_workspaceId: { id: leadId, workspaceId: actor.workspaceId } },
+      where: { id: leadId },
       select: { id: true, email: true },
     });
 
@@ -306,14 +295,12 @@ export class LeadService {
       nextEmail = normalizeEmail(dto.email);
       if (nextEmail !== existing.email) {
         const duplicate = await this.prisma.client.lead.findUnique({
-          where: {
-            workspaceId_email: { workspaceId: actor.workspaceId, email: nextEmail },
-          },
+          where: { email: nextEmail },
           select: { id: true },
         });
         if (duplicate) {
           throw new ConflictException(
-            `A lead with email "${nextEmail}" already exists in this workspace.`,
+            `A lead with email "${nextEmail}" already exists.`,
           );
         }
       }
@@ -321,18 +308,17 @@ export class LeadService {
 
     const validListIds =
       dto.listIds !== undefined
-        ? await this.validateWorkspaceListIds(actor.workspaceId, dto.listIds)
+        ? await this.validateListIds(dto.listIds)
         : undefined;
 
     const updated = await this.prisma.client.$transaction(async (tx) => {
       if (validListIds !== undefined) {
         await tx.leadListMember.deleteMany({
-          where: { workspaceId: actor.workspaceId, leadId },
+          where: { leadId },
         });
         if (validListIds.length > 0) {
           await tx.leadListMember.createMany({
             data: validListIds.map((leadListId) => ({
-              workspaceId: actor.workspaceId,
               leadListId,
               leadId,
             })),
@@ -342,7 +328,7 @@ export class LeadService {
       }
 
       const lead = await tx.lead.update({
-        where: { id_workspaceId: { id: leadId, workspaceId: actor.workspaceId } },
+        where: { id: leadId },
         data: {
           ...(nextEmail !== undefined ? { email: nextEmail } : {}),
           ...(dto.firstName !== undefined ? { firstName: dto.firstName } : {}),
@@ -386,7 +372,7 @@ export class LeadService {
     leadId: string,
   ): Promise<{ message: string }> {
     const existing = await this.prisma.client.lead.findUnique({
-      where: { id_workspaceId: { id: leadId, workspaceId: actor.workspaceId } },
+      where: { id: leadId },
       select: { id: true },
     });
 
@@ -396,7 +382,7 @@ export class LeadService {
 
     await this.prisma.client.$transaction([
       this.prisma.client.lead.delete({
-        where: { id_workspaceId: { id: leadId, workspaceId: actor.workspaceId } },
+        where: { id: leadId },
       }),
       this.prisma.client.auditLog.create({
         data: {
@@ -450,7 +436,7 @@ export class LeadService {
     }
 
     if (dto.listId) {
-      await this.validateWorkspaceListIds(actor.workspaceId, [dto.listId]);
+      await this.validateListIds([dto.listId]);
     }
 
     const errors: CsvImportRowError[] = [];
@@ -520,7 +506,6 @@ export class LeadService {
         rowNumber,
         email: normalizedEmail,
         data: {
-          workspaceId: actor.workspaceId,
           email: normalizedEmail,
           firstName: validation.data.firstName ?? null,
           lastName: validation.data.lastName ?? null,
@@ -539,13 +524,12 @@ export class LeadService {
       });
     }
 
-    // Check existing workspace duplicates in batches
+    // Check existing duplicates in batches
     const existingEmails = new Set<string>();
     for (let i = 0; i < validCandidates.length; i += CSV_BATCH_SIZE) {
       const emailBatch = validCandidates.slice(i, i + CSV_BATCH_SIZE).map((c) => c.email);
       const found = await this.prisma.client.lead.findMany({
         where: {
-          workspaceId: actor.workspaceId,
           email: { in: emailBatch },
         },
         select: { email: true },
@@ -580,7 +564,6 @@ export class LeadService {
         const batchEmails = batch.map((b) => b.email);
         const insertedLeads = await this.prisma.client.lead.findMany({
           where: {
-            workspaceId: actor.workspaceId,
             email: { in: batchEmails },
           },
           select: { id: true },
@@ -588,7 +571,6 @@ export class LeadService {
         if (insertedLeads.length > 0) {
           await this.prisma.client.leadListMember.createMany({
             data: insertedLeads.map((lead) => ({
-              workspaceId: actor.workspaceId,
               leadListId: dto.listId!,
               leadId: lead.id,
             })),
@@ -626,11 +608,8 @@ export class LeadService {
     };
   }
 
-  async exportCsv(
-    workspaceId: string,
-    query: ListLeadsQueryDto,
-  ): Promise<string> {
-    const where = this.buildWhere(workspaceId, query);
+  async exportCsv(query: ListLeadsQueryDto): Promise<string> {
+    const where = this.buildWhere(query);
     const leads = await this.prisma.client.lead.findMany({
       where,
       select: leadSelect,

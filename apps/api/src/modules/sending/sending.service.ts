@@ -39,7 +39,6 @@ export class SendingService {
 
   private mapJob(row: {
     id: string;
-    workspaceId: string;
     emailAccountId: string | null;
     toEmail: string | null;
     subject: string | null;
@@ -56,7 +55,6 @@ export class SendingService {
   }): EmailJobItem {
     return {
       id: row.id,
-      workspaceId: row.workspaceId,
       emailAccountId: row.emailAccountId,
       toEmail: row.toEmail,
       subject: row.subject,
@@ -84,10 +82,7 @@ export class SendingService {
     // Idempotency check: return existing job without duplicate queueing.
     const existing = await this.prisma.client.emailJob.findUnique({
       where: {
-        workspaceId_idempotencyKey: {
-          workspaceId: actor.workspaceId,
-          idempotencyKey: dto.idempotencyKey,
-        },
+        idempotencyKey: dto.idempotencyKey,
       },
     });
     if (existing) {
@@ -96,15 +91,12 @@ export class SendingService {
 
     const account = await this.prisma.client.emailAccount.findUnique({
       where: {
-        id_workspaceId: {
-          id: dto.emailAccountId,
-          workspaceId: actor.workspaceId,
-        },
+        id: dto.emailAccountId,
       },
       select: { id: true, status: true },
     });
     if (!account) {
-      throw new NotFoundException('Email account not found in this workspace.');
+      throw new NotFoundException('Email account not found.');
     }
     if (account.status !== 'ACTIVE') {
       throw new BadRequestException(
@@ -115,10 +107,7 @@ export class SendingService {
     // Enforce suppression list before queueing.
     const suppressed = await this.prisma.client.suppression.findUnique({
       where: {
-        workspaceId_email: {
-          workspaceId: actor.workspaceId,
-          email: toEmail,
-        },
+        email: toEmail,
       },
       select: { reason: true },
     });
@@ -131,10 +120,7 @@ export class SendingService {
     // Enforce lead unsubscribe / invalid / bounced status.
     const lead = await this.prisma.client.lead.findUnique({
       where: {
-        workspaceId_email: {
-          workspaceId: actor.workspaceId,
-          email: toEmail,
-        },
+        email: toEmail,
       },
       select: { id: true, status: true, verificationStatus: true },
     });
@@ -158,7 +144,6 @@ export class SendingService {
     const jobRecord = await this.prisma.client.$transaction(async (tx) => {
       const created = await tx.emailJob.create({
         data: {
-          workspaceId: actor.workspaceId,
           emailAccountId: account.id,
           toEmail,
           subject: dto.subject,
@@ -172,7 +157,6 @@ export class SendingService {
 
       await tx.emailEvent.create({
         data: {
-          workspaceId: actor.workspaceId,
           emailJobId: created.id,
           type: 'QUEUED',
           occurredAt: new Date(),
@@ -186,7 +170,7 @@ export class SendingService {
       return created;
     });
 
-    const jobKey = `${actor.workspaceId}:${dto.idempotencyKey}`;
+    const jobKey = dto.idempotencyKey;
 
     if (isScheduledFuture && scheduledDate) {
       const delayMs = Math.max(0, scheduledDate.getTime() - Date.now());
@@ -194,7 +178,6 @@ export class SendingService {
         'dispatch-scheduled-email',
         {
           emailJobId: jobRecord.id,
-          workspaceId: actor.workspaceId,
           scheduledAt: scheduledDate.toISOString(),
         },
         {
@@ -208,7 +191,6 @@ export class SendingService {
         'send-email',
         {
           emailJobId: jobRecord.id,
-          workspaceId: actor.workspaceId,
           emailAccountId: account.id,
           idempotencyKey: dto.idempotencyKey,
           toEmail,
@@ -235,7 +217,7 @@ export class SendingService {
     dto: UpdateSendingControlsDto,
   ) {
     const account = await this.prisma.client.emailAccount.findUnique({
-      where: { id_workspaceId: { id: accountId, workspaceId: actor.workspaceId } },
+      where: { id: accountId },
       select: { id: true },
     });
     if (!account) {
@@ -243,7 +225,7 @@ export class SendingService {
     }
 
     const updated = await this.prisma.client.emailAccount.update({
-      where: { id_workspaceId: { id: accountId, workspaceId: actor.workspaceId } },
+      where: { id: accountId },
       data: {
         ...(dto.dailySendLimit !== undefined
           ? { dailySendLimit: dto.dailySendLimit }
@@ -277,12 +259,10 @@ export class SendingService {
   }
 
   async listJobs(
-    workspaceId: string,
     status?: EmailJobStatus,
   ): Promise<EmailJobItem[]> {
     const jobs = await this.prisma.client.emailJob.findMany({
       where: {
-        workspaceId,
         ...(status ? { status } : {}),
       },
       orderBy: { createdAt: 'desc' },
@@ -291,10 +271,9 @@ export class SendingService {
     return jobs.map((j) => this.mapJob(j));
   }
 
-  async listDeadLetterJobs(workspaceId: string): Promise<EmailJobItem[]> {
+  async listDeadLetterJobs(): Promise<EmailJobItem[]> {
     const jobs = await this.prisma.client.emailJob.findMany({
       where: {
-        workspaceId,
         status: 'FAILED',
         deadLetteredAt: { not: null },
       },
@@ -309,7 +288,7 @@ export class SendingService {
     jobId: string,
   ): Promise<EmailJobItem> {
     const job = await this.prisma.client.emailJob.findUnique({
-      where: { id_workspaceId: { id: jobId, workspaceId: actor.workspaceId } },
+      where: { id: jobId },
     });
 
     if (!job || !job.emailAccountId || !job.toEmail || !job.subject || !job.textBody) {
@@ -317,7 +296,7 @@ export class SendingService {
     }
 
     const updated = await this.prisma.client.emailJob.update({
-      where: { id_workspaceId: { id: jobId, workspaceId: actor.workspaceId } },
+      where: { id: jobId },
       data: {
         status: 'PENDING',
         deadLetteredAt: null,
@@ -330,7 +309,6 @@ export class SendingService {
       'send-email',
       {
         emailJobId: updated.id,
-        workspaceId: actor.workspaceId,
         emailAccountId: job.emailAccountId,
         idempotencyKey: job.idempotencyKey,
         toEmail: job.toEmail,
@@ -339,7 +317,7 @@ export class SendingService {
         ...(job.htmlBody ? { htmlBody: job.htmlBody } : {}),
       },
       {
-        jobId: `${actor.workspaceId}:${job.idempotencyKey}:retry:${Date.now()}`,
+        jobId: `${job.idempotencyKey}:retry:${Date.now()}`,
         attempts: 5,
         backoff: { type: 'exponential', delay: 5000 },
         removeOnComplete: 500,
@@ -350,15 +328,14 @@ export class SendingService {
   }
 
   async enqueueLeadVerification(
-    workspaceId: string,
     leadId: string,
     email: string,
   ): Promise<{ queued: true }> {
     await this.verificationQueue.add(
       'verify-lead-email',
-      { workspaceId, leadId, email },
+      { leadId, email },
       {
-        jobId: `verify:${workspaceId}:${leadId}`,
+        jobId: `verify:${leadId}`,
         attempts: 3,
         backoff: { type: 'exponential', delay: 3000 },
         removeOnComplete: 500,
@@ -368,14 +345,13 @@ export class SendingService {
   }
 
   async enqueueReplySync(
-    workspaceId: string,
     emailAccountId: string,
   ): Promise<{ queued: true }> {
     await this.replySyncQueue.add(
       'sync-replies',
-      { workspaceId, emailAccountId },
+      { emailAccountId },
       {
-        jobId: `reply-sync:${workspaceId}:${emailAccountId}:${Math.floor(Date.now() / 60_000)}`,
+        jobId: `reply-sync:${emailAccountId}:${Math.floor(Date.now() / 60_000)}`,
         attempts: 3,
         backoff: { type: 'exponential', delay: 5000 },
         removeOnComplete: 200,

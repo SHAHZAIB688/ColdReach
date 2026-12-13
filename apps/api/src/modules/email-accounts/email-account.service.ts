@@ -39,7 +39,6 @@ const OAUTH_STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 const accountSelect = {
   id: true,
-  workspaceId: true,
   provider: true,
   emailAddress: true,
   displayName: true,
@@ -77,7 +76,6 @@ export class EmailAccountService {
 
   private mapAccount(row: {
     id: string;
-    workspaceId: string;
     provider: string;
     emailAddress: string;
     displayName: string | null;
@@ -92,7 +90,6 @@ export class EmailAccountService {
   }): EmailAccountItem {
     return {
       id: row.id,
-      workspaceId: row.workspaceId,
       provider: row.provider as EmailProvider,
       emailAddress: row.emailAddress,
       displayName: row.displayName,
@@ -109,9 +106,8 @@ export class EmailAccountService {
     };
   }
 
-  async listAccounts(workspaceId: string): Promise<EmailAccountItem[]> {
+  async listAccounts(): Promise<EmailAccountItem[]> {
     const accounts = await this.prisma.client.emailAccount.findMany({
-      where: { workspaceId },
       orderBy: { createdAt: 'desc' },
       select: accountSelect,
     });
@@ -143,7 +139,6 @@ export class EmailAccountService {
 
     await this.prisma.client.oAuthState.create({
       data: {
-        workspaceId: actor.workspaceId,
         userId: actor.userId,
         provider,
         stateHash,
@@ -164,7 +159,6 @@ export class EmailAccountService {
       where: { stateHash },
       select: {
         id: true,
-        workspaceId: true,
         userId: true,
         provider: true,
         expiresAt: true,
@@ -176,7 +170,6 @@ export class EmailAccountService {
       !oauthState ||
       oauthState.usedAt ||
       oauthState.expiresAt.getTime() <= Date.now() ||
-      oauthState.workspaceId !== actor.workspaceId ||
       oauthState.userId !== actor.userId ||
       oauthState.provider !== provider
     ) {
@@ -215,10 +208,7 @@ export class EmailAccountService {
     const account = await this.prisma.client.$transaction(async (tx) => {
       const saved = await tx.emailAccount.upsert({
         where: {
-          workspaceId_emailAddress: {
-            workspaceId: actor.workspaceId,
-            emailAddress,
-          },
+          emailAddress,
         },
         update: {
           provider,
@@ -234,7 +224,6 @@ export class EmailAccountService {
           lastErrorMessage: null,
         },
         create: {
-          workspaceId: actor.workspaceId,
           provider,
           emailAddress,
           displayName: exchangeResult.accountInfo.displayName ?? null,
@@ -294,10 +283,7 @@ export class EmailAccountService {
     const account = await this.prisma.client.$transaction(async (tx) => {
       const saved = await tx.emailAccount.upsert({
         where: {
-          workspaceId_emailAddress: {
-            workspaceId: actor.workspaceId,
-            emailAddress,
-          },
+          emailAddress,
         },
         update: {
           provider: 'SMTP',
@@ -313,7 +299,6 @@ export class EmailAccountService {
           lastErrorMessage: null,
         },
         create: {
-          workspaceId: actor.workspaceId,
           provider: 'SMTP',
           emailAddress,
           displayName: dto.displayName ?? null,
@@ -350,7 +335,7 @@ export class EmailAccountService {
     accountId: string,
   ): Promise<TestEmailAccountResponse> {
     const account = await this.prisma.client.emailAccount.findUnique({
-      where: { id_workspaceId: { id: accountId, workspaceId: actor.workspaceId } },
+      where: { id: accountId },
       select: {
         ...accountSelect,
         credentialsCiphertext: true,
@@ -400,7 +385,7 @@ export class EmailAccountService {
     }
 
     const updated = await this.prisma.client.emailAccount.update({
-      where: { id_workspaceId: { id: accountId, workspaceId: actor.workspaceId } },
+      where: { id: accountId },
       data: {
         ...refreshedUpdate,
         status: check.connected ? 'ACTIVE' : 'ERROR',
@@ -429,7 +414,7 @@ export class EmailAccountService {
     accountId: string,
   ): Promise<EmailAccountItem> {
     const account = await this.prisma.client.emailAccount.findUnique({
-      where: { id_workspaceId: { id: accountId, workspaceId: actor.workspaceId } },
+      where: { id: accountId },
       select: {
         id: true,
         provider: true,
@@ -461,7 +446,7 @@ export class EmailAccountService {
 
     const updated = await this.prisma.client.$transaction(async (tx) => {
       const saved = await tx.emailAccount.update({
-        where: { id_workspaceId: { id: accountId, workspaceId: actor.workspaceId } },
+        where: { id: accountId },
         data: {
           status: 'DISCONNECTED',
           credentialsCiphertext: null,
@@ -499,7 +484,7 @@ export class EmailAccountService {
     await this.disconnectAccount(actor, accountId);
     await this.prisma.client.$transaction([
       this.prisma.client.emailAccount.delete({
-        where: { id_workspaceId: { id: accountId, workspaceId: actor.workspaceId } },
+        where: { id: accountId },
       }),
       this.prisma.client.auditLog.create({
         data: {

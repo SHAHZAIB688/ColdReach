@@ -18,7 +18,6 @@ export type ProviderErrorCode =
 
 export interface EmailAccountItem {
   id: string;
-  workspaceId: string;
   provider: EmailProvider;
   emailAddress: string;
   displayName: string | null;

@@ -30,12 +30,8 @@ describe('InboxService webhook idempotency, reply matching, and SMTP guard', () 
     const mockPrisma = {
       client: {
         emailEvent: {
-          findUnique: async (args: {
-            where: { workspaceId_providerEventId: { providerEventId: string } };
-          }) =>
-            seenEvents.has(args.where.workspaceId_providerEventId.providerEventId)
-              ? { id: 'evt-1' }
-              : null,
+          findUnique: async (args: { where: { providerEventId: string } }) =>
+            seenEvents.has(args.where.providerEventId) ? { id: 'evt-1' } : null,
           create: async (args: { data: { providerEventId: string } }) => {
             seenEvents.add(args.data.providerEventId);
             return { id: 'evt-1' };
@@ -75,7 +71,7 @@ describe('InboxService webhook idempotency, reply matching, and SMTP guard', () 
       new MicrosoftProviderAdapter(),
     );
 
-    const first = await service.ingestWebhookEvent('ws-1', {
+    const first = await service.ingestWebhookEvent({
       providerEventId: 'wh-evt-100',
       type: 'BOUNCED',
       occurredAt: new Date().toISOString(),
@@ -85,7 +81,7 @@ describe('InboxService webhook idempotency, reply matching, and SMTP guard', () 
     assert.equal(suppressedEmail, 'bounced@example.com');
     assert.equal(cancelledCount, 1);
 
-    const duplicate = await service.ingestWebhookEvent('ws-1', {
+    const duplicate = await service.ingestWebhookEvent({
       providerEventId: 'wh-evt-100',
       type: 'BOUNCED',
       occurredAt: new Date().toISOString(),
@@ -107,14 +103,13 @@ describe('InboxService webhook idempotency, reply matching, and SMTP guard', () 
         emailMessage: {
           findUnique: async (args: {
             where: {
-              workspaceId_emailAccountId_providerMessageId: {
+              emailAccountId_providerMessageId: {
                 providerMessageId: string;
               };
             };
           }) =>
             storedMessages.has(
-              args.where.workspaceId_emailAccountId_providerMessageId
-                .providerMessageId,
+              args.where.emailAccountId_providerMessageId.providerMessageId,
             )
               ? { id: 'msg-1' }
               : null,
@@ -170,7 +165,6 @@ describe('InboxService webhook idempotency, reply matching, and SMTP guard', () 
     );
 
     const res1 = await service.ingestInboundMessage(
-      'ws-1',
       'acc-1',
       'alex@outbound.com',
       {
@@ -193,7 +187,6 @@ describe('InboxService webhook idempotency, reply matching, and SMTP guard', () 
 
     // Replay same providerMessageId -> idempotent skip
     const res2 = await service.ingestInboundMessage(
-      'ws-1',
       'acc-1',
       'alex@outbound.com',
       {
@@ -304,7 +297,7 @@ describe('AnalyticsService aggregation', () => {
     } as unknown as PrismaService;
 
     const service = new AnalyticsService(mockPrisma);
-    const dashboard = await service.getDashboard('ws-1', '7D');
+    const dashboard = await service.getDashboard('7D');
 
     assert.equal(dashboard.dailyActivity.length, 7);
     assert.equal(dashboard.overview.queued, 1);

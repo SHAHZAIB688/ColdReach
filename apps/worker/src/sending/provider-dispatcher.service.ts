@@ -31,7 +31,6 @@ export type StoredCredentials = OAuthCredentials | SmtpCredentials;
 
 export interface DispatchSendInput {
   accountId: string;
-  workspaceId: string;
   provider: EmailProvider;
   fromEmail: string;
   fromName: string | null;
@@ -133,12 +132,7 @@ export class ProviderDispatcherService {
 
     const encrypted = encryptJsonCredential(refreshed, this.encryptionKey);
     await this.prisma.client.emailAccount.update({
-      where: {
-        id_workspaceId: {
-          id: input.accountId,
-          workspaceId: input.workspaceId,
-        },
-      },
+      where: { id: input.accountId },
       data: {
         credentialsCiphertext: Uint8Array.from(encrypted.ciphertext),
         credentialsNonce: Uint8Array.from(encrypted.nonce),

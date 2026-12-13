@@ -38,7 +38,6 @@ function createEncryptedSmtpAccount(overrides: Record<string, unknown> = {}) {
   );
   return {
     id: 'acc-1',
-    workspaceId: 'ws-1',
     provider: 'SMTP',
     emailAddress: 'sender@example.com',
     displayName: 'Sender',
@@ -85,7 +84,6 @@ describe('EmailSendingProcessor concurrency, idempotency, retries, safety, recov
     const recordedEvents: string[] = [];
     const jobState = {
       id: 'job-1',
-      workspaceId: 'ws-1',
       emailAccountId: 'acc-1',
       idempotencyKey: 'idem-1',
       status: 'PENDING',
@@ -136,7 +134,6 @@ describe('EmailSendingProcessor concurrency, idempotency, retries, safety, recov
 
     const payload: EmailSendJobPayload = {
       emailJobId: 'job-1',
-      workspaceId: 'ws-1',
       emailAccountId: 'acc-1',
       idempotencyKey: 'idem-1',
       toEmail: 'lead@example.com',
@@ -163,7 +160,6 @@ describe('EmailSendingProcessor concurrency, idempotency, retries, safety, recov
     const deadLetters: DeadLetterJobPayload[] = [];
     const jobState = {
       id: 'job-2',
-      workspaceId: 'ws-1',
       emailAccountId: 'acc-1',
       idempotencyKey: 'idem-2',
       status: 'PROCESSING', // Simulates crashed worker recovery!
@@ -227,7 +223,6 @@ describe('EmailSendingProcessor concurrency, idempotency, retries, safety, recov
 
     const payload: EmailSendJobPayload = {
       emailJobId: 'job-2',
-      workspaceId: 'ws-1',
       emailAccountId: 'acc-1',
       idempotencyKey: 'idem-2',
       toEmail: 'lead@example.com',
@@ -258,7 +253,6 @@ describe('EmailSendingProcessor concurrency, idempotency, retries, safety, recov
 
     const jobState = {
       id: 'job-3',
-      workspaceId: 'ws-1',
       emailAccountId: 'acc-1',
       idempotencyKey: 'idem-3',
       status: 'PENDING',
@@ -304,7 +298,6 @@ describe('EmailSendingProcessor concurrency, idempotency, retries, safety, recov
 
     const payload: EmailSendJobPayload = {
       emailJobId: 'job-3',
-      workspaceId: 'ws-1',
       emailAccountId: 'acc-1',
       idempotencyKey: 'idem-3',
       toEmail: 'suppressed@example.com',
@@ -331,7 +324,6 @@ describe('EmailSendingProcessor concurrency, idempotency, retries, safety, recov
     const dispatched: EmailSendJobPayload[] = [];
     const jobState = {
       id: 'job-sched-1',
-      workspaceId: 'ws-1',
       emailAccountId: 'acc-1',
       toEmail: 'lead@example.com',
       subject: 'Scheduled',
@@ -363,10 +355,9 @@ describe('EmailSendingProcessor concurrency, idempotency, retries, safety, recov
     const res = await processor.process({
       data: {
         emailJobId: 'job-sched-1',
-        workspaceId: 'ws-1',
         scheduledAt: new Date().toISOString(),
       },
-    } as Job<{ emailJobId: string; workspaceId: string; scheduledAt: string }>);
+    } as Job<ScheduledEmailJobPayload>);
 
     assert.equal(res.dispatched, true);
     assert.equal(jobState.status, 'PENDING');
@@ -381,7 +372,6 @@ describe('EmailSendingProcessor concurrency, idempotency, retries, safety, recov
 
     const jobState = {
       id: 'job-seq-1',
-      workspaceId: 'ws-1',
       campaignId: 'camp-1',
       campaignLeadId: 'cl-1',
       emailAccountId: 'acc-1',
@@ -394,8 +384,8 @@ describe('EmailSendingProcessor concurrency, idempotency, retries, safety, recov
     const mockPrisma = {
       client: {
         emailJob: {
-          findUnique: async (args: { where: { workspaceId_idempotencyKey?: { idempotencyKey: string } } }) => {
-            if (args.where.workspaceId_idempotencyKey?.idempotencyKey.includes('step-2')) {
+          findUnique: async (args: { where: { idempotencyKey?: string } }) => {
+            if (args.where.idempotencyKey?.includes('step-2')) {
               return null;
             }
             return { ...jobState };
@@ -484,7 +474,6 @@ describe('EmailSendingProcessor concurrency, idempotency, retries, safety, recov
 
     const payload: EmailSendJobPayload = {
       emailJobId: 'job-seq-1',
-      workspaceId: 'ws-1',
       emailAccountId: 'acc-1',
       idempotencyKey: 'campaign:camp-1:lead:lead-1:step:step-1',
       toEmail: 'alex@example.com',

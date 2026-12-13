@@ -7,6 +7,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { SessionAuthGuard } from './modules/auth/session-auth.guard.js';
 import { CampaignModule } from './modules/campaigns/campaign.module.js';
+import { DiscoveryModule } from './modules/discovery/discovery.module.js';
 import { EmailAccountModule } from './modules/email-accounts/email-account.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { InboxModule } from './modules/inbox/inbox.module.js';
@@ -28,6 +29,7 @@ import { VerificationModule } from './modules/verification/verification.module.j
     AuthModule,
     OwnerModule,
     LeadModule,
+    DiscoveryModule,
     EmailAccountModule,
     SendingModule,
     CampaignModule,

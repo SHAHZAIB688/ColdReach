@@ -45,30 +45,25 @@ export class LeadController {
 
   @Get()
   async listLeads(
-    @CurrentOwner() owner: OwnerContext,
     @Query(new ZodValidationPipe(listLeadsQuerySchema)) query: ListLeadsQueryDto,
   ): Promise<PaginatedResponse<LeadItem>> {
-    return this.leadService.listLeads(owner.workspaceId, query);
+    return this.leadService.listLeads(query);
   }
 
   @Get('export')
   async exportCsv(
-    @CurrentOwner() owner: OwnerContext,
     @Query(new ZodValidationPipe(listLeadsQuerySchema)) query: ListLeadsQueryDto,
     @Res() res: Response,
   ): Promise<void> {
-    const csv = await this.leadService.exportCsv(owner.workspaceId, query);
+    const csv = await this.leadService.exportCsv(query);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="coldreach-leads.csv"');
     res.send(csv);
   }
 
   @Get(':leadId')
-  async getLead(
-    @CurrentOwner() owner: OwnerContext,
-    @Param('leadId') leadId: string,
-  ): Promise<ApiSuccess<LeadItem>> {
-    const data = await this.leadService.getLead(owner.workspaceId, leadId);
+  async getLead(@Param('leadId') leadId: string): Promise<ApiSuccess<LeadItem>> {
+    const data = await this.leadService.getLead(leadId);
     return { data };
   }
 

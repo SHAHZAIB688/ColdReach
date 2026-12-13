@@ -16,10 +16,7 @@ export class ReplySyncProcessor extends WorkerHost {
   async process(job: Job<ReplySyncJobPayload>): Promise<{ synced: boolean }> {
     const account = await this.prisma.client.emailAccount.findUnique({
       where: {
-        id_workspaceId: {
-          id: job.data.emailAccountId,
-          workspaceId: job.data.workspaceId,
-        },
+        id: job.data.emailAccountId,
       },
       select: { id: true, status: true, provider: true },
     });
@@ -34,10 +31,7 @@ export class ReplySyncProcessor extends WorkerHost {
 
     await this.prisma.client.emailAccount.update({
       where: {
-        id_workspaceId: {
-          id: account.id,
-          workspaceId: job.data.workspaceId,
-        },
+        id: account.id,
       },
       data: { lastCheckedAt: new Date() },
     });

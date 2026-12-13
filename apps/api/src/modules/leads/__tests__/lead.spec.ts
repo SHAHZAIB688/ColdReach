@@ -109,7 +109,7 @@ describe('LeadService CSV import, duplicates, batching, and pagination', () => {
     assert.deepEqual(createManyBatches, [500, 500, 250]);
   });
 
-  it('paginates and scopes leads strictly to workspaceId', async () => {
+  it('paginates leads with filters', async () => {
     let capturedWhere: Record<string, unknown> | undefined;
     let capturedSkip: number | undefined;
     let capturedTake: number | undefined;
@@ -131,7 +131,7 @@ describe('LeadService CSV import, duplicates, batching, and pagination', () => {
     } as unknown as PrismaService;
 
     const service = new LeadService(mockPrisma);
-    const result = await service.listLeads('ws-tenant-1', {
+    const result = await service.listLeads({
       page: 2,
       pageSize: 25,
       status: 'NEW',
@@ -140,7 +140,6 @@ describe('LeadService CSV import, duplicates, batching, and pagination', () => {
       sortOrder: 'desc',
     });
 
-    assert.equal(capturedWhere?.workspaceId, 'ws-tenant-1');
     assert.equal(capturedWhere?.status, 'NEW');
     assert.equal(capturedSkip, 25);
     assert.equal(capturedTake, 25);

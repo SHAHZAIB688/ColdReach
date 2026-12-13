@@ -5,6 +5,7 @@ export const QUEUE_NAMES = {
   REPLY_SYNC: 'reply-sync',
   EVENT_PROCESSING: 'event-processing',
   EMAIL_DEAD_LETTER: 'email-dead-letter',
+  LEAD_DISCOVERY: 'lead-discovery',
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -32,7 +33,6 @@ export type EmailEventType =
 
 export interface EmailSendJobPayload {
   emailJobId: string;
-  workspaceId: string;
   emailAccountId: string;
   idempotencyKey: string;
   toEmail: string;
@@ -44,24 +44,20 @@ export interface EmailSendJobPayload {
 
 export interface ScheduledEmailJobPayload {
   emailJobId: string;
-  workspaceId: string;
   scheduledAt: string;
 }
 
 export interface EmailVerificationJobPayload {
-  workspaceId: string;
   leadId: string;
   email: string;
 }
 
 export interface ReplySyncJobPayload {
-  workspaceId: string;
   emailAccountId: string;
   sinceIso?: string;
 }
 
 export interface EmailEventJobPayload {
-  workspaceId: string;
   emailJobId?: string;
   emailMessageId?: string;
   providerEventId?: string;
@@ -72,7 +68,6 @@ export interface EmailEventJobPayload {
 
 export interface DeadLetterJobPayload {
   emailJobId: string;
-  workspaceId: string;
   emailAccountId: string | null;
   errorCode: string;
   errorMessage: string;
@@ -102,7 +97,6 @@ export interface QueueEmailJobRequest {
 
 export interface EmailJobItem {
   id: string;
-  workspaceId: string;
   emailAccountId: string | null;
   toEmail: string | null;
   subject: string | null;

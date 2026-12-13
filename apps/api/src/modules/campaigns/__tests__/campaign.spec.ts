@@ -302,8 +302,8 @@ describe('CampaignService scheduling, launch, pause, and resume', () => {
             job2.status = 'CANCELLED';
             return { count: 1 };
           },
-          findUnique: async (args: { where: { workspaceId_idempotencyKey: { idempotencyKey: string } } }) => {
-            const key = args.where.workspaceId_idempotencyKey.idempotencyKey;
+          findUnique: async (args: { where: { idempotencyKey: string } }) => {
+            const key = args.where.idempotencyKey;
             return key.includes('lead-1') ? job1 : job2;
           },
           update: async () => {

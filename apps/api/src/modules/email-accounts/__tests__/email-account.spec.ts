@@ -54,7 +54,6 @@ describe('EmailAccountService with mocked OAuth and SMTP providers', () => {
     const key = resolveEncryptionKey(undefined, 'test');
     let storedState: {
       id: string;
-      workspaceId: string;
       userId: string;
       provider: string;
       stateHash: string;

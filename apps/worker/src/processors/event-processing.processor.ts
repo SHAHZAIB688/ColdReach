@@ -17,10 +17,7 @@ export class EventProcessingProcessor extends WorkerHost {
     if (payload.providerEventId) {
       const existing = await this.prisma.client.emailEvent.findUnique({
         where: {
-          workspaceId_providerEventId: {
-            workspaceId: payload.workspaceId,
-            providerEventId: payload.providerEventId,
-          },
+          providerEventId: payload.providerEventId,
         },
         select: { id: true },
       });
@@ -31,7 +28,6 @@ export class EventProcessingProcessor extends WorkerHost {
 
     await this.prisma.client.emailEvent.create({
       data: {
-        workspaceId: payload.workspaceId,
         emailJobId: payload.emailJobId ?? null,
         emailMessageId: payload.emailMessageId ?? null,
         providerEventId: payload.providerEventId ?? null,
@@ -51,10 +47,7 @@ export class EventProcessingProcessor extends WorkerHost {
     ) {
       const emailJob = await this.prisma.client.emailJob.findUnique({
         where: {
-          id_workspaceId: {
-            id: payload.emailJobId,
-            workspaceId: payload.workspaceId,
-          },
+          id: payload.emailJobId,
         },
         select: { toEmail: true, campaignId: true, campaignLeadId: true },
       });
@@ -71,14 +64,12 @@ export class EventProcessingProcessor extends WorkerHost {
           this.prisma.client.campaignLead.updateMany({
             where: {
               id: emailJob.campaignLeadId,
-              workspaceId: payload.workspaceId,
               campaignId: emailJob.campaignId,
             },
             data: { status: nextCampaignLeadStatus },
           }),
           this.prisma.client.emailJob.updateMany({
             where: {
-              workspaceId: payload.workspaceId,
               campaignId: emailJob.campaignId,
               campaignLeadId: emailJob.campaignLeadId,
               status: { in: ['PENDING', 'SCHEDULED'] },
@@ -96,21 +87,17 @@ export class EventProcessingProcessor extends WorkerHost {
         await this.prisma.client.$transaction([
           this.prisma.client.suppression.upsert({
             where: {
-              workspaceId_email: {
-                workspaceId: payload.workspaceId,
-                email,
-              },
+              email,
             },
             update: {},
             create: {
-              workspaceId: payload.workspaceId,
               email,
               reason: payload.type === 'BOUNCED' ? 'HARD_BOUNCE' : 'COMPLAINT',
               source: 'event-processing',
             },
           }),
           this.prisma.client.lead.updateMany({
-            where: { workspaceId: payload.workspaceId, email },
+            where: { email },
             data: {
               status: payload.type === 'BOUNCED' ? 'BOUNCED' : 'UNSUBSCRIBED',
             },

@@ -31,6 +31,7 @@ function getRedisConnectionOptions(redisUrl: string) {
       { name: QUEUE_NAMES.REPLY_SYNC },
       { name: QUEUE_NAMES.EVENT_PROCESSING },
       { name: QUEUE_NAMES.EMAIL_DEAD_LETTER },
+      { name: QUEUE_NAMES.LEAD_DISCOVERY },
     ),
   ],
   controllers: [SendingController],

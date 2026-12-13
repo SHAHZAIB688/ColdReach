@@ -21,10 +21,7 @@ export class ScheduledEmailsProcessor extends WorkerHost {
   async process(job: Job<ScheduledEmailJobPayload>): Promise<{ dispatched: boolean }> {
     const record = await this.prisma.client.emailJob.findUnique({
       where: {
-        id_workspaceId: {
-          id: job.data.emailJobId,
-          workspaceId: job.data.workspaceId,
-        },
+        id: job.data.emailJobId,
       },
     });
 
@@ -41,7 +38,7 @@ export class ScheduledEmailsProcessor extends WorkerHost {
 
     await this.prisma.client.emailJob.update({
       where: {
-        id_workspaceId: { id: record.id, workspaceId: record.workspaceId },
+        id: record.id,
       },
       data: { status: 'PENDING' },
     });
@@ -50,7 +47,6 @@ export class ScheduledEmailsProcessor extends WorkerHost {
       'send-email',
       {
         emailJobId: record.id,
-        workspaceId: record.workspaceId,
         emailAccountId: record.emailAccountId,
         idempotencyKey: record.idempotencyKey,
         toEmail: record.toEmail,
@@ -59,7 +55,7 @@ export class ScheduledEmailsProcessor extends WorkerHost {
         ...(record.htmlBody ? { htmlBody: record.htmlBody } : {}),
       },
       {
-        jobId: `${record.workspaceId}:${record.idempotencyKey}`,
+        jobId: record.idempotencyKey,
         attempts: 5,
         backoff: { type: 'exponential', delay: 5000 },
         removeOnComplete: 500,

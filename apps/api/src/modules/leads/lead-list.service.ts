@@ -14,13 +14,11 @@ import type { CreateLeadListDto, UpdateLeadListDto } from './lead.schemas.js';
 export class LeadListService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async listLeadLists(workspaceId: string): Promise<LeadListItem[]> {
+  async listLeadLists(): Promise<LeadListItem[]> {
     const lists = await this.prisma.client.leadList.findMany({
-      where: { workspaceId },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
-        workspaceId: true,
         name: true,
         description: true,
         createdAt: true,
@@ -33,7 +31,6 @@ export class LeadListService {
 
     return lists.map((list) => ({
       id: list.id,
-      workspaceId: list.workspaceId,
       name: list.name,
       description: list.description,
       leadCount: list._count.members,
@@ -48,10 +45,7 @@ export class LeadListService {
   ): Promise<LeadListItem> {
     const existing = await this.prisma.client.leadList.findUnique({
       where: {
-        workspaceId_name: {
-          workspaceId: actor.workspaceId,
-          name: dto.name,
-        },
+        name: dto.name,
       },
       select: { id: true },
     });
@@ -63,7 +57,6 @@ export class LeadListService {
     const created = await this.prisma.client.$transaction(async (tx) => {
       const list = await tx.leadList.create({
         data: {
-          workspaceId: actor.workspaceId,
           name: dto.name,
           description: dto.description ?? null,
         },
@@ -86,7 +79,6 @@ export class LeadListService {
 
     return {
       id: created.id,
-      workspaceId: created.workspaceId,
       name: created.name,
       description: created.description,
       leadCount: 0,
@@ -101,7 +93,7 @@ export class LeadListService {
     dto: UpdateLeadListDto,
   ): Promise<LeadListItem> {
     const existing = await this.prisma.client.leadList.findUnique({
-      where: { id_workspaceId: { id: listId, workspaceId: actor.workspaceId } },
+      where: { id: listId },
       select: { id: true, name: true },
     });
 
@@ -112,7 +104,7 @@ export class LeadListService {
     if (dto.name && dto.name !== existing.name) {
       const duplicate = await this.prisma.client.leadList.findUnique({
         where: {
-          workspaceId_name: { workspaceId: actor.workspaceId, name: dto.name },
+          name: dto.name,
         },
         select: { id: true },
       });
@@ -122,14 +114,13 @@ export class LeadListService {
     }
 
     const updated = await this.prisma.client.leadList.update({
-      where: { id_workspaceId: { id: listId, workspaceId: actor.workspaceId } },
+      where: { id: listId },
       data: {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.description !== undefined ? { description: dto.description } : {}),
       },
       select: {
         id: true,
-        workspaceId: true,
         name: true,
         description: true,
         createdAt: true,
@@ -140,7 +131,6 @@ export class LeadListService {
 
     return {
       id: updated.id,
-      workspaceId: updated.workspaceId,
       name: updated.name,
       description: updated.description,
       leadCount: updated._count.members,
@@ -154,7 +144,7 @@ export class LeadListService {
     listId: string,
   ): Promise<{ message: string }> {
     const existing = await this.prisma.client.leadList.findUnique({
-      where: { id_workspaceId: { id: listId, workspaceId: actor.workspaceId } },
+      where: { id: listId },
       select: { id: true },
     });
 
@@ -164,7 +154,7 @@ export class LeadListService {
 
     await this.prisma.client.$transaction([
       this.prisma.client.leadList.delete({
-        where: { id_workspaceId: { id: listId, workspaceId: actor.workspaceId } },
+        where: { id: listId },
       }),
       this.prisma.client.auditLog.create({
         data: {
@@ -187,7 +177,7 @@ export class LeadListService {
     leadIds: string[],
   ): Promise<{ addedCount: number }> {
     const list = await this.prisma.client.leadList.findUnique({
-      where: { id_workspaceId: { id: listId, workspaceId: actor.workspaceId } },
+      where: { id: listId },
       select: { id: true },
     });
     if (!list) {
@@ -197,19 +187,17 @@ export class LeadListService {
     const uniqueLeadIds = Array.from(new Set(leadIds));
     const foundLeads = await this.prisma.client.lead.findMany({
       where: {
-        workspaceId: actor.workspaceId,
         id: { in: uniqueLeadIds },
       },
       select: { id: true },
     });
 
     if (foundLeads.length !== uniqueLeadIds.length) {
-      throw new BadRequestException('One or more leads do not belong to this workspace.');
+      throw new BadRequestException('One or more leads do not exist.');
     }
 
     const result = await this.prisma.client.leadListMember.createMany({
       data: uniqueLeadIds.map((leadId) => ({
-        workspaceId: actor.workspaceId,
         leadListId: listId,
         leadId,
       })),
@@ -225,7 +213,7 @@ export class LeadListService {
     leadIds: string[],
   ): Promise<{ removedCount: number }> {
     const list = await this.prisma.client.leadList.findUnique({
-      where: { id_workspaceId: { id: listId, workspaceId: actor.workspaceId } },
+      where: { id: listId },
       select: { id: true },
     });
     if (!list) {
@@ -234,7 +222,6 @@ export class LeadListService {
 
     const result = await this.prisma.client.leadListMember.deleteMany({
       where: {
-        workspaceId: actor.workspaceId,
         leadListId: listId,
         leadId: { in: Array.from(new Set(leadIds)) },
       },

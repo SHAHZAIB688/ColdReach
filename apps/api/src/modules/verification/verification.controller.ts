@@ -30,22 +30,16 @@ export class VerificationController {
   constructor(private readonly verificationService: VerificationService) {}
 
   @Get('usage')
-  async getUsage(
-    @CurrentOwner() owner: OwnerContext,
-  ): Promise<ApiSuccess<VerificationUsageSummary>> {
-    const data = await this.verificationService.getUsageSummary(owner.workspaceId);
+  async getUsage(): Promise<ApiSuccess<VerificationUsageSummary>> {
+    const data = await this.verificationService.getUsageSummary();
     return { data };
   }
 
   @Get('leads/:leadId/history')
   async getLeadHistory(
-    @CurrentOwner() owner: OwnerContext,
     @Param('leadId') leadId: string,
   ): Promise<ApiSuccess<EmailVerificationResultItem[]>> {
-    const data = await this.verificationService.getLeadHistory(
-      owner.workspaceId,
-      leadId,
-    );
+    const data = await this.verificationService.getLeadHistory(leadId);
     return { data };
   }
 

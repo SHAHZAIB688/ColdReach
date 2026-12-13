@@ -2,7 +2,6 @@ import type { LeadVerificationStatus } from './lead.js';
 
 export interface EmailVerificationResultItem {
   id: string;
-  workspaceId: string;
   leadId: string;
   email: string;
   status: LeadVerificationStatus;

@@ -40,19 +40,16 @@ export class CampaignController {
   constructor(private readonly campaignService: CampaignService) {}
 
   @Get()
-  async listCampaigns(
-    @CurrentOwner() owner: OwnerContext,
-  ): Promise<ApiSuccess<CampaignSummaryItem[]>> {
-    const data = await this.campaignService.listCampaigns(owner.workspaceId);
+  async listCampaigns(): Promise<ApiSuccess<CampaignSummaryItem[]>> {
+    const data = await this.campaignService.listCampaigns();
     return { data };
   }
 
   @Get(':campaignId')
   async getCampaign(
-    @CurrentOwner() owner: OwnerContext,
     @Param('campaignId') campaignId: string,
   ): Promise<ApiSuccess<CampaignDetailItem>> {
-    const data = await this.campaignService.getCampaign(owner.workspaceId, campaignId);
+    const data = await this.campaignService.getCampaign(campaignId);
     return { data };
   }
 
@@ -136,10 +133,9 @@ export class CampaignController {
   @HttpCode(HttpStatus.OK)
   @Post('editor/preview')
   async previewEmail(
-    @CurrentOwner() owner: OwnerContext,
     @Body(new ZodValidationPipe(previewEmailSchema)) dto: PreviewEmailDto,
   ): Promise<ApiSuccess<PreviewEmailResponse>> {
-    const data = await this.campaignService.previewEmail(owner.workspaceId, dto);
+    const data = await this.campaignService.previewEmail(dto);
     return { data };
   }
 

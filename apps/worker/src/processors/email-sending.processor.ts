@@ -20,7 +20,6 @@ import { SendingPolicyService } from '../sending/sending-policy.service.js';
 
 const sendJobPayloadSchema = z.object({
   emailJobId: z.string().min(1),
-  workspaceId: z.string().min(1),
   emailAccountId: z.string().min(1),
   idempotencyKey: z.string().min(1),
   toEmail: z.string().email(),
@@ -87,10 +86,7 @@ export class EmailSendingProcessor extends WorkerHost {
 
     const jobRecord = await this.prisma.client.emailJob.findUnique({
       where: {
-        workspaceId_idempotencyKey: {
-          workspaceId: payload.workspaceId,
-          idempotencyKey: payload.idempotencyKey,
-        },
+        idempotencyKey: payload.idempotencyKey,
       },
     });
 
@@ -108,10 +104,7 @@ export class EmailSendingProcessor extends WorkerHost {
       const [campaign, campaignLead] = await Promise.all([
         this.prisma.client.campaign.findUnique({
           where: {
-            id_workspaceId: {
-              id: jobRecord.campaignId,
-              workspaceId: payload.workspaceId,
-            },
+            id: jobRecord.campaignId,
           },
           select: {
             id: true,
@@ -123,11 +116,7 @@ export class EmailSendingProcessor extends WorkerHost {
         }),
         this.prisma.client.campaignLead.findUnique({
           where: {
-            id_workspaceId_campaignId: {
-              id: jobRecord.campaignLeadId,
-              workspaceId: payload.workspaceId,
-              campaignId: jobRecord.campaignId,
-            },
+            id: jobRecord.campaignLeadId,
           },
           select: { id: true, status: true, leadId: true },
         }),
@@ -135,7 +124,7 @@ export class EmailSendingProcessor extends WorkerHost {
 
       if (!campaign || campaign.status === 'PAUSED' || campaign.status === 'ARCHIVED') {
         await this.prisma.client.emailJob.update({
-          where: { id_workspaceId: { id: jobRecord.id, workspaceId: payload.workspaceId } },
+          where: { id: jobRecord.id },
           data: { status: 'CANCELLED', lastErrorCode: 'CAMPAIGN_PAUSED_OR_ARCHIVED' },
         });
         return { status: 'SKIPPED_IDEMPOTENT' };
@@ -148,7 +137,7 @@ export class EmailSendingProcessor extends WorkerHost {
         )
       ) {
         await this.prisma.client.emailJob.update({
-          where: { id_workspaceId: { id: jobRecord.id, workspaceId: payload.workspaceId } },
+          where: { id: jobRecord.id },
           data: { status: 'CANCELLED', lastErrorCode: 'SEQUENCE_STOPPED' },
         });
         return { status: 'SKIPPED_IDEMPOTENT' };
@@ -169,7 +158,7 @@ export class EmailSendingProcessor extends WorkerHost {
           campaign.sendingTimezone,
         );
         await this.prisma.client.emailJob.update({
-          where: { id_workspaceId: { id: jobRecord.id, workspaceId: payload.workspaceId } },
+          where: { id: jobRecord.id },
           data: {
             status: 'SCHEDULED',
             scheduledAt: new Date(Date.now() + delayMs),
@@ -186,7 +175,7 @@ export class EmailSendingProcessor extends WorkerHost {
     // Mark as PROCESSING and record PROCESSING event.
     await this.prisma.client.$transaction([
       this.prisma.client.emailJob.update({
-        where: { id_workspaceId: { id: jobRecord.id, workspaceId: payload.workspaceId } },
+        where: { id: jobRecord.id },
         data: {
           status: 'PROCESSING',
           attemptCount: currentAttempt,
@@ -194,7 +183,6 @@ export class EmailSendingProcessor extends WorkerHost {
       }),
       this.prisma.client.emailEvent.create({
         data: {
-          workspaceId: payload.workspaceId,
           emailJobId: jobRecord.id,
           type: 'PROCESSING',
           occurredAt: new Date(),
@@ -204,14 +192,10 @@ export class EmailSendingProcessor extends WorkerHost {
     ]);
 
     // Safety checks: suppression list, unsubscribed, bounced, invalid verification.
-    const safety = await this.policy.validateSafetyBeforeSend(
-      payload.workspaceId,
-      payload.toEmail,
-    );
+    const safety = await this.policy.validateSafetyBeforeSend(payload.toEmail);
     if (!safety.safe) {
       await this.moveToDeadLetter(
         jobRecord.id,
-        payload.workspaceId,
         payload.emailAccountId,
         safety.code,
         safety.reason,
@@ -223,17 +207,13 @@ export class EmailSendingProcessor extends WorkerHost {
     // Fetch connected email account and check sending controls / quotas / health.
     const account = await this.prisma.client.emailAccount.findUnique({
       where: {
-        id_workspaceId: {
-          id: payload.emailAccountId,
-          workspaceId: payload.workspaceId,
-        },
+        id: payload.emailAccountId,
       },
     });
 
     if (!account) {
       await this.moveToDeadLetter(
         jobRecord.id,
-        payload.workspaceId,
         payload.emailAccountId,
         'ACCOUNT_NOT_FOUND',
         'Email account no longer exists.',
@@ -247,7 +227,6 @@ export class EmailSendingProcessor extends WorkerHost {
       if (eligibility.permanent) {
         await this.moveToDeadLetter(
           jobRecord.id,
-          payload.workspaceId,
           account.id,
           eligibility.code,
           eligibility.reason,
@@ -258,7 +237,7 @@ export class EmailSendingProcessor extends WorkerHost {
 
       const delayMs = eligibility.delayMs ?? 60_000;
       await this.prisma.client.emailJob.update({
-        where: { id_workspaceId: { id: jobRecord.id, workspaceId: payload.workspaceId } },
+        where: { id: jobRecord.id },
         data: {
           status: 'SCHEDULED',
           scheduledAt: new Date(Date.now() + delayMs),
@@ -276,7 +255,6 @@ export class EmailSendingProcessor extends WorkerHost {
     try {
       const result = await this.dispatcher.send({
         accountId: account.id,
-        workspaceId: payload.workspaceId,
         provider: account.provider as EmailProvider,
         fromEmail: account.emailAddress,
         fromName: account.displayName,
@@ -291,7 +269,7 @@ export class EmailSendingProcessor extends WorkerHost {
       // Provider accepted the message. Record ACCEPTED (never treat as DELIVERED).
       await this.prisma.client.$transaction([
         this.prisma.client.emailJob.update({
-          where: { id_workspaceId: { id: jobRecord.id, workspaceId: payload.workspaceId } },
+          where: { id: jobRecord.id },
           data: {
             status: 'SENT',
             processedAt: new Date(result.acceptedAt),
@@ -301,7 +279,6 @@ export class EmailSendingProcessor extends WorkerHost {
         }),
         this.prisma.client.emailEvent.create({
           data: {
-            workspaceId: payload.workspaceId,
             emailJobId: jobRecord.id,
             providerEventId: result.providerMessageId,
             type: 'ACCEPTED',
@@ -320,7 +297,6 @@ export class EmailSendingProcessor extends WorkerHost {
         jobRecord.sequenceStepId
       ) {
         await this.advanceCampaignSequence(
-          payload.workspaceId,
           jobRecord.campaignId,
           jobRecord.campaignLeadId,
           jobRecord.sequenceStepId,
@@ -345,7 +321,7 @@ export class EmailSendingProcessor extends WorkerHost {
 
       if (providerErr.code === 'AUTH_REVOKED') {
         await this.prisma.client.emailAccount.update({
-          where: { id_workspaceId: { id: account.id, workspaceId: payload.workspaceId } },
+          where: { id: account.id },
           data: {
             status: 'ERROR',
             lastErrorCode: providerErr.code,
@@ -362,7 +338,7 @@ export class EmailSendingProcessor extends WorkerHost {
         );
         await this.prisma.client.$transaction([
           this.prisma.client.emailJob.update({
-            where: { id_workspaceId: { id: jobRecord.id, workspaceId: payload.workspaceId } },
+            where: { id: jobRecord.id },
             data: {
               status: 'PENDING',
               scheduledAt: new Date(Date.now() + delayMs),
@@ -372,7 +348,6 @@ export class EmailSendingProcessor extends WorkerHost {
           }),
           this.prisma.client.emailEvent.create({
             data: {
-              workspaceId: payload.workspaceId,
               emailJobId: jobRecord.id,
               type: 'FAILED',
               occurredAt: new Date(),
@@ -393,7 +368,6 @@ export class EmailSendingProcessor extends WorkerHost {
 
       await this.moveToDeadLetter(
         jobRecord.id,
-        payload.workspaceId,
         account.id,
         providerErr.code,
         providerErr.message,
@@ -404,7 +378,6 @@ export class EmailSendingProcessor extends WorkerHost {
   }
 
   private async advanceCampaignSequence(
-    workspaceId: string,
     campaignId: string,
     campaignLeadId: string,
     currentStepId: string,
@@ -412,11 +385,7 @@ export class EmailSendingProcessor extends WorkerHost {
   ): Promise<void> {
     const currentStep = await this.prisma.client.sequenceStep.findUnique({
       where: {
-        id_workspaceId_campaignId: {
-          id: currentStepId,
-          workspaceId,
-          campaignId,
-        },
+        id: currentStepId,
       },
       select: { position: true, sequenceId: true },
     });
@@ -424,7 +393,6 @@ export class EmailSendingProcessor extends WorkerHost {
 
     const nextStep = await this.prisma.client.sequenceStep.findFirst({
       where: {
-        workspaceId,
         campaignId,
         sequenceId: currentStep.sequenceId,
         enabled: true,
@@ -436,7 +404,7 @@ export class EmailSendingProcessor extends WorkerHost {
     if (!nextStep) {
       await this.prisma.client.campaignLead.update({
         where: {
-          id_workspaceId_campaignId: { id: campaignLeadId, workspaceId, campaignId },
+          id: campaignLeadId,
         },
         data: { status: 'COMPLETED', completedAt: new Date() },
       });
@@ -445,7 +413,7 @@ export class EmailSendingProcessor extends WorkerHost {
 
     const campaignLead = await this.prisma.client.campaignLead.findUnique({
       where: {
-        id_workspaceId_campaignId: { id: campaignLeadId, workspaceId, campaignId },
+        id: campaignLeadId,
       },
       include: { lead: true },
     });
@@ -453,7 +421,7 @@ export class EmailSendingProcessor extends WorkerHost {
 
     const idempotencyKey = `campaign:${campaignId}:lead:${campaignLead.leadId}:step:${nextStep.id}`;
     const existingNextJob = await this.prisma.client.emailJob.findUnique({
-      where: { workspaceId_idempotencyKey: { workspaceId, idempotencyKey } },
+      where: { idempotencyKey },
       select: { id: true },
     });
     if (existingNextJob) return;
@@ -485,14 +453,13 @@ export class EmailSendingProcessor extends WorkerHost {
     const createdJob = await this.prisma.client.$transaction(async (tx) => {
       await tx.campaignLead.update({
         where: {
-          id_workspaceId_campaignId: { id: campaignLeadId, workspaceId, campaignId },
+          id: campaignLeadId,
         },
         data: { currentStepPosition: nextStep.position },
       });
 
       const job = await tx.emailJob.create({
         data: {
-          workspaceId,
           campaignId,
           campaignLeadId,
           emailAccountId,
@@ -509,7 +476,6 @@ export class EmailSendingProcessor extends WorkerHost {
 
       await tx.emailEvent.create({
         data: {
-          workspaceId,
           emailJobId: job.id,
           type: 'QUEUED',
           occurredAt: new Date(),
@@ -525,11 +491,10 @@ export class EmailSendingProcessor extends WorkerHost {
         'dispatch-scheduled-email',
         {
           emailJobId: createdJob.id,
-          workspaceId,
           scheduledAt: scheduledAt.toISOString(),
         },
         {
-          jobId: `${workspaceId}:${idempotencyKey}`,
+          jobId: idempotencyKey,
           delay: Math.max(0, delayMs),
           removeOnComplete: 500,
         },
@@ -539,7 +504,6 @@ export class EmailSendingProcessor extends WorkerHost {
 
   private async moveToDeadLetter(
     emailJobId: string,
-    workspaceId: string,
     emailAccountId: string | null,
     errorCode: string,
     errorMessage: string,
@@ -548,7 +512,7 @@ export class EmailSendingProcessor extends WorkerHost {
     const failedAt = new Date();
     await this.prisma.client.$transaction([
       this.prisma.client.emailJob.update({
-        where: { id_workspaceId: { id: emailJobId, workspaceId } },
+        where: { id: emailJobId },
         data: {
           status: 'FAILED',
           deadLetteredAt: failedAt,
@@ -558,7 +522,6 @@ export class EmailSendingProcessor extends WorkerHost {
       }),
       this.prisma.client.emailEvent.create({
         data: {
-          workspaceId,
           emailJobId,
           type: 'FAILED',
           occurredAt: failedAt,
@@ -575,7 +538,6 @@ export class EmailSendingProcessor extends WorkerHost {
       'dead-letter-email',
       {
         emailJobId,
-        workspaceId,
         emailAccountId,
         errorCode,
         errorMessage,

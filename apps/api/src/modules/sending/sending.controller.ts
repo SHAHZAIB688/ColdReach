@@ -30,18 +30,15 @@ export class SendingController {
 
   @Get('jobs')
   async listJobs(
-    @CurrentOwner() owner: OwnerContext,
     @Query('status') status?: EmailJobStatus,
   ): Promise<ApiSuccess<EmailJobItem[]>> {
-    const data = await this.sendingService.listJobs(owner.workspaceId, status);
+    const data = await this.sendingService.listJobs(status);
     return { data };
   }
 
   @Get('dead-letter')
-  async listDeadLetter(
-    @CurrentOwner() owner: OwnerContext,
-  ): Promise<ApiSuccess<EmailJobItem[]>> {
-    const data = await this.sendingService.listDeadLetterJobs(owner.workspaceId);
+  async listDeadLetter(): Promise<ApiSuccess<EmailJobItem[]>> {
+    const data = await this.sendingService.listDeadLetterJobs();
     return { data };
   }
 

@@ -7,7 +7,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "build": "nest build",
-    "test": "tsx --tsconfig tsconfig.json --test src/__tests__/api-integration.spec.ts src/modules/auth/__tests__/auth-isolation.spec.ts src/modules/leads/__tests__/lead.spec.ts src/modules/email-accounts/__tests__/email-account.spec.ts src/modules/campaigns/__tests__/campaign.spec.ts src/modules/inbox/__tests__/inbox-analytics.spec.ts",
+    "test": "tsx --tsconfig tsconfig.json --test src/__tests__/api-integration.spec.ts src/modules/auth/__tests__/auth-isolation.spec.ts src/modules/leads/__tests__/lead.spec.ts src/modules/email-accounts/__tests__/email-account.spec.ts src/modules/campaigns/__tests__/campaign.spec.ts src/modules/inbox/__tests__/inbox-analytics.spec.ts src/modules/discovery/__tests__/discovery.spec.ts",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit -p tsconfig.build.json"
   },

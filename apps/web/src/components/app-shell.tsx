@@ -11,6 +11,7 @@ import {
   LogOut,
   Mail,
   MailWarning,
+  MapPinned,
   Menu,
   Moon,
   PanelLeft,
@@ -58,6 +59,7 @@ const navGroups: NavGroup[] = [
   {
     label: 'Prospects',
     items: [
+      { label: 'Lead Finder', href: '/lead-finder', icon: MapPinned },
       { label: 'Leads', href: '/leads', icon: Users },
       { label: 'Lists', href: '/lead-lists', icon: ListFilter },
     ],
@@ -83,6 +85,7 @@ const accountNav: NavItem[] = [
 const crumbLabels: Record<string, string> = {
   dashboard: 'Overview',
   leads: 'Leads',
+  'lead-finder': 'Lead Finder',
   'lead-lists': 'Lead lists',
   'email-accounts': 'Email accounts',
   campaigns: 'Campaigns',

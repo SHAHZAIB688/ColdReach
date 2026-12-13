@@ -90,24 +90,19 @@ async function seed(): Promise<void> {
           userId: user.id,
         },
       },
-      update: { role: 'OWNER' },
+      update: {},
       create: {
         workspaceId: workspace.id,
         userId: user.id,
-        role: 'OWNER',
       },
     });
 
     const lead = await prisma.lead.upsert({
       where: {
-        workspaceId_email: {
-          workspaceId: workspace.id,
-          email: 'alex@example.test',
-        },
+        email: 'alex@example.test',
       },
       update: {},
       create: {
-        workspaceId: workspace.id,
         email: 'alex@example.test',
         firstName: 'Alex',
         lastName: 'Example',
@@ -118,14 +113,10 @@ async function seed(): Promise<void> {
 
     const leadList = await prisma.leadList.upsert({
       where: {
-        workspaceId_name: {
-          workspaceId: workspace.id,
-          name: 'Development Leads',
-        },
+        name: 'Development Leads',
       },
       update: {},
       create: {
-        workspaceId: workspace.id,
         name: 'Development Leads',
         description: 'Synthetic records for local development.',
       },
@@ -133,15 +124,13 @@ async function seed(): Promise<void> {
 
     await prisma.leadListMember.upsert({
       where: {
-        workspaceId_leadListId_leadId: {
-          workspaceId: workspace.id,
+        leadListId_leadId: {
           leadListId: leadList.id,
           leadId: lead.id,
         },
       },
       update: {},
       create: {
-        workspaceId: workspace.id,
         leadListId: leadList.id,
         leadId: lead.id,
       },

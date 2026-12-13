@@ -142,7 +142,6 @@ describe('EmailVerificationProcessor persistence and usage', () => {
     const processor = new EmailVerificationProcessor(mockPrisma, verifier);
     const out = await processor.process({
       data: {
-        workspaceId: 'ws-1',
         leadId: 'lead-1',
         email: 'alex@acme.com',
       },

@@ -3,7 +3,6 @@ import type { AnalyticsDashboardResponse, AnalyticsDateRange, ApiSuccess } from 
 import { z } from 'zod';
 
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
-import { CurrentOwner, type OwnerContext } from '../owner/owner.decorators.js';
 import { OwnerAuthGuard } from '../owner/owner.guards.js';
 import { AnalyticsService } from './analytics.service.js';
 
@@ -18,14 +17,10 @@ export class AnalyticsController {
 
   @Get()
   async getDashboard(
-    @CurrentOwner() owner: OwnerContext,
     @Query(new ZodValidationPipe(analyticsQuerySchema))
     query: { range: AnalyticsDateRange },
   ): Promise<ApiSuccess<AnalyticsDashboardResponse>> {
-    const data = await this.analyticsService.getDashboard(
-      owner.workspaceId,
-      query.range,
-    );
+    const data = await this.analyticsService.getDashboard(query.range);
     return { data };
   }
 }

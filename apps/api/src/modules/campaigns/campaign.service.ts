@@ -35,7 +35,6 @@ import {
 
 const campaignSummarySelect = {
   id: true,
-  workspaceId: true,
   name: true,
   status: true,
   leadListId: true,
@@ -96,7 +95,6 @@ export class CampaignService {
   ): CampaignSummaryItem {
     return {
       id: row.id,
-      workspaceId: row.workspaceId,
       name: row.name,
       status: row.status as CampaignStatus,
       leadListId: row.leadListId,
@@ -144,51 +142,46 @@ export class CampaignService {
   }
 
   private async getCampaignCounts(
-    workspaceId: string,
     campaignId: string,
   ): Promise<{ sentCount: number; repliedCount: number }> {
     const [sentCount, repliedCount] = await Promise.all([
       this.prisma.client.emailJob.count({
-        where: { workspaceId, campaignId, status: 'SENT' },
+        where: { campaignId, status: 'SENT' },
       }),
       this.prisma.client.campaignLead.count({
-        where: { workspaceId, campaignId, status: 'REPLIED' },
+        where: { campaignId, status: 'REPLIED' },
       }),
     ]);
     return { sentCount, repliedCount };
   }
 
-  private async validateWorkspaceReferences(
-    workspaceId: string,
+  private async validateReferences(
     leadListId?: string | null,
     emailAccountId?: string | null,
   ): Promise<void> {
     if (leadListId) {
       const list = await this.prisma.client.leadList.findUnique({
-        where: { id_workspaceId: { id: leadListId, workspaceId } },
+        where: { id: leadListId },
         select: { id: true },
       });
       if (!list) {
-        throw new BadRequestException('Selected lead list does not belong to this workspace.');
+        throw new BadRequestException('Selected lead list does not exist.');
       }
     }
 
     if (emailAccountId) {
       const account = await this.prisma.client.emailAccount.findUnique({
-        where: { id_workspaceId: { id: emailAccountId, workspaceId } },
+        where: { id: emailAccountId },
         select: { id: true },
       });
       if (!account) {
-        throw new BadRequestException(
-          'Selected email account does not belong to this workspace.',
-        );
+        throw new BadRequestException('Selected email account does not exist.');
       }
     }
   }
 
-  async listCampaigns(workspaceId: string): Promise<CampaignSummaryItem[]> {
+  async listCampaigns(): Promise<CampaignSummaryItem[]> {
     const rows = await this.prisma.client.campaign.findMany({
-      where: { workspaceId },
       orderBy: { createdAt: 'desc' },
       select: campaignSummarySelect,
     });
@@ -202,7 +195,6 @@ export class CampaignService {
       this.prisma.client.emailJob.groupBy({
         by: ['campaignId'],
         where: {
-          workspaceId,
           campaignId: { in: campaignIds },
           status: 'SENT',
         },
@@ -211,7 +203,6 @@ export class CampaignService {
       this.prisma.client.campaignLead.groupBy({
         by: ['campaignId'],
         where: {
-          workspaceId,
           campaignId: { in: campaignIds },
           status: 'REPLIED',
         },
@@ -234,18 +225,15 @@ export class CampaignService {
     );
   }
 
-  async getCampaign(
-    workspaceId: string,
-    campaignId: string,
-  ): Promise<CampaignDetailItem> {
+  async getCampaign(campaignId: string): Promise<CampaignDetailItem> {
     const row = await this.prisma.client.campaign.findUnique({
-      where: { id_workspaceId: { id: campaignId, workspaceId } },
+      where: { id: campaignId },
       select: campaignSummarySelect,
     });
     if (!row) {
       throw new NotFoundException('Campaign not found.');
     }
-    const counts = await this.getCampaignCounts(workspaceId, campaignId);
+    const counts = await this.getCampaignCounts(campaignId);
     return this.mapDetail(row, counts);
   }
 
@@ -253,16 +241,11 @@ export class CampaignService {
     actor: OwnerContext,
     dto: CreateCampaignDto,
   ): Promise<CampaignDetailItem> {
-    await this.validateWorkspaceReferences(
-      actor.workspaceId,
-      dto.leadListId,
-      dto.emailAccountId,
-    );
+    await this.validateReferences(dto.leadListId, dto.emailAccountId);
 
     const created = await this.prisma.client.$transaction(async (tx) => {
       const campaign = await tx.campaign.create({
         data: {
-          workspaceId: actor.workspaceId,
           name: dto.name,
           leadListId: dto.leadListId ?? null,
           emailAccountId: dto.emailAccountId ?? null,
@@ -278,7 +261,6 @@ export class CampaignService {
 
       const sequence = await tx.sequence.create({
         data: {
-          workspaceId: actor.workspaceId,
           campaignId: campaign.id,
           name: `${dto.name} Sequence`,
           status: 'DRAFT',
@@ -289,7 +271,6 @@ export class CampaignService {
         const sortedSteps = [...dto.steps].sort((a, b) => a.position - b.position);
         await tx.sequenceStep.createMany({
           data: sortedSteps.map((step, idx) => ({
-            workspaceId: actor.workspaceId,
             campaignId: campaign.id,
             sequenceId: sequence.id,
             position: idx + 1,
@@ -317,7 +298,7 @@ export class CampaignService {
       return campaign;
     });
 
-    return this.getCampaign(actor.workspaceId, created.id);
+    return this.getCampaign(created.id);
   }
 
   async updateCampaign(
@@ -326,22 +307,18 @@ export class CampaignService {
     dto: UpdateCampaignDto,
   ): Promise<CampaignDetailItem> {
     const existing = await this.prisma.client.campaign.findUnique({
-      where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+      where: { id: campaignId },
       select: { id: true, name: true, sequence: { select: { id: true } } },
     });
     if (!existing) {
       throw new NotFoundException('Campaign not found.');
     }
 
-    await this.validateWorkspaceReferences(
-      actor.workspaceId,
-      dto.leadListId,
-      dto.emailAccountId,
-    );
+    await this.validateReferences(dto.leadListId, dto.emailAccountId);
 
     await this.prisma.client.$transaction(async (tx) => {
       await tx.campaign.update({
-        where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+        where: { id: campaignId },
         data: {
           ...(dto.name !== undefined ? { name: dto.name } : {}),
           ...(dto.leadListId !== undefined ? { leadListId: dto.leadListId } : {}),
@@ -371,7 +348,6 @@ export class CampaignService {
           (
             await tx.sequence.create({
               data: {
-                workspaceId: actor.workspaceId,
                 campaignId,
                 name: `${dto.name ?? existing.name} Sequence`,
               },
@@ -379,14 +355,13 @@ export class CampaignService {
           ).id;
 
         await tx.sequenceStep.deleteMany({
-          where: { workspaceId: actor.workspaceId, campaignId, sequenceId },
+          where: { campaignId, sequenceId },
         });
 
         if (dto.steps.length > 0) {
           const sortedSteps = [...dto.steps].sort((a, b) => a.position - b.position);
           await tx.sequenceStep.createMany({
             data: sortedSteps.map((step, idx) => ({
-              workspaceId: actor.workspaceId,
               campaignId,
               sequenceId,
               position: idx + 1,
@@ -401,14 +376,14 @@ export class CampaignService {
       }
     });
 
-    return this.getCampaign(actor.workspaceId, campaignId);
+    return this.getCampaign(campaignId);
   }
 
   async duplicateCampaign(
     actor: OwnerContext,
     campaignId: string,
   ): Promise<CampaignDetailItem> {
-    const source = await this.getCampaign(actor.workspaceId, campaignId);
+    const source = await this.getCampaign(campaignId);
     return this.createCampaign(actor, {
       name: `Copy of ${source.name}`.slice(0, 140),
       leadListId: source.leadListId,
@@ -434,7 +409,7 @@ export class CampaignService {
     campaignId: string,
   ): Promise<{ message: string }> {
     const existing = await this.prisma.client.campaign.findUnique({
-      where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+      where: { id: campaignId },
       select: { id: true },
     });
     if (!existing) {
@@ -443,7 +418,7 @@ export class CampaignService {
 
     await this.prisma.client.$transaction([
       this.prisma.client.campaign.delete({
-        where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+        where: { id: campaignId },
       }),
       this.prisma.client.auditLog.create({
         data: {
@@ -465,7 +440,7 @@ export class CampaignService {
     campaignId: string,
   ): Promise<CampaignDetailItem> {
     const existing = await this.prisma.client.campaign.findUnique({
-      where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+      where: { id: campaignId },
       select: { id: true },
     });
     if (!existing) {
@@ -474,12 +449,11 @@ export class CampaignService {
 
     await this.prisma.client.$transaction([
       this.prisma.client.campaign.update({
-        where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+        where: { id: campaignId },
         data: { status: 'ARCHIVED' },
       }),
       this.prisma.client.emailJob.updateMany({
         where: {
-          workspaceId: actor.workspaceId,
           campaignId,
           status: { in: ['PENDING', 'SCHEDULED'] },
         },
@@ -487,7 +461,7 @@ export class CampaignService {
       }),
     ]);
 
-    return this.getCampaign(actor.workspaceId, campaignId);
+    return this.getCampaign(campaignId);
   }
 
   async pauseCampaign(
@@ -495,7 +469,7 @@ export class CampaignService {
     campaignId: string,
   ): Promise<CampaignDetailItem> {
     const campaign = await this.prisma.client.campaign.findUnique({
-      where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+      where: { id: campaignId },
       select: { id: true, status: true },
     });
     if (!campaign) {
@@ -504,12 +478,11 @@ export class CampaignService {
 
     await this.prisma.client.$transaction([
       this.prisma.client.campaign.update({
-        where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+        where: { id: campaignId },
         data: { status: 'PAUSED' },
       }),
       this.prisma.client.emailJob.updateMany({
         where: {
-          workspaceId: actor.workspaceId,
           campaignId,
           status: { in: ['PENDING', 'SCHEDULED'] },
         },
@@ -527,7 +500,7 @@ export class CampaignService {
       }),
     ]);
 
-    return this.getCampaign(actor.workspaceId, campaignId);
+    return this.getCampaign(campaignId);
   }
 
   async resumeCampaign(
@@ -535,7 +508,7 @@ export class CampaignService {
     campaignId: string,
   ): Promise<CampaignDetailItem> {
     const campaign = await this.prisma.client.campaign.findUnique({
-      where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+      where: { id: campaignId },
       select: {
         id: true,
         status: true,
@@ -567,7 +540,6 @@ export class CampaignService {
 
     const activeLeads = await this.prisma.client.campaignLead.findMany({
       where: {
-        workspaceId: actor.workspaceId,
         campaignId,
         status: { in: ['PENDING', 'ACTIVE'] },
       },
@@ -577,7 +549,7 @@ export class CampaignService {
     });
 
     await this.prisma.client.campaign.update({
-      where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+      where: { id: campaignId },
       data: { status: 'ACTIVE' },
     });
 
@@ -598,10 +570,7 @@ export class CampaignService {
       const idempotencyKey = `campaign:${campaignId}:lead:${cl.leadId}:step:${nextStep.id}`;
       const existingJob = await this.prisma.client.emailJob.findUnique({
         where: {
-          workspaceId_idempotencyKey: {
-            workspaceId: actor.workspaceId,
-            idempotencyKey,
-          },
+          idempotencyKey,
         },
       });
 
@@ -626,13 +595,12 @@ export class CampaignService {
       const jobRecord = existingJob
         ? await this.prisma.client.emailJob.update({
             where: {
-              id_workspaceId: { id: existingJob.id, workspaceId: actor.workspaceId },
+              id: existingJob.id,
             },
             data: { status: 'PENDING', lastErrorCode: null, lastErrorMessage: null },
           })
         : await this.prisma.client.emailJob.create({
             data: {
-              workspaceId: actor.workspaceId,
               campaignId,
               campaignLeadId: cl.id,
               emailAccountId: campaign.emailAccountId,
@@ -650,7 +618,6 @@ export class CampaignService {
         'send-email',
         {
           emailJobId: jobRecord.id,
-          workspaceId: actor.workspaceId,
           emailAccountId: campaign.emailAccountId,
           idempotencyKey,
           toEmail: cl.lead.email,
@@ -660,7 +627,7 @@ export class CampaignService {
           leadId: cl.leadId,
         },
         {
-          jobId: `${actor.workspaceId}:${idempotencyKey}:resume:${resumeToken}`,
+          jobId: `${idempotencyKey}:resume:${resumeToken}`,
           attempts: 5,
           backoff: { type: 'exponential', delay: 5000 },
           removeOnComplete: 500,
@@ -668,7 +635,7 @@ export class CampaignService {
       );
     }
 
-    return this.getCampaign(actor.workspaceId, campaignId);
+    return this.getCampaign(campaignId);
   }
 
   private renderStepForLead(
@@ -693,7 +660,7 @@ export class CampaignService {
     campaignId: string,
   ): Promise<CampaignLaunchResult> {
     const campaign = await this.prisma.client.campaign.findUnique({
-      where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+      where: { id: campaignId },
       select: {
         id: true,
         status: true,
@@ -724,10 +691,7 @@ export class CampaignService {
 
     const account = await this.prisma.client.emailAccount.findUnique({
       where: {
-        id_workspaceId: {
-          id: campaign.emailAccountId,
-          workspaceId: actor.workspaceId,
-        },
+        id: campaign.emailAccountId,
       },
       select: { id: true, status: true },
     });
@@ -744,7 +708,7 @@ export class CampaignService {
     }
 
     const listMembers = await this.prisma.client.leadListMember.findMany({
-      where: { workspaceId: actor.workspaceId, leadListId: campaign.leadListId },
+      where: { leadListId: campaign.leadListId },
       include: { lead: true },
     });
 
@@ -753,7 +717,6 @@ export class CampaignService {
     }
 
     const suppressions = await this.prisma.client.suppression.findMany({
-      where: { workspaceId: actor.workspaceId },
       select: { email: true },
     });
     const suppressedEmails = new Set(suppressions.map((s) => s.email));
@@ -768,7 +731,7 @@ export class CampaignService {
     const isFuture = targetSendAt.getTime() > Date.now() + 1000;
 
     await this.prisma.client.campaign.update({
-      where: { id_workspaceId: { id: campaignId, workspaceId: actor.workspaceId } },
+      where: { id: campaignId },
       data: {
         status: isFuture ? 'SCHEDULED' : 'ACTIVE',
         startedAt: now,
@@ -797,15 +760,13 @@ export class CampaignService {
 
       const campaignLead = await this.prisma.client.campaignLead.upsert({
         where: {
-          workspaceId_campaignId_leadId: {
-            workspaceId: actor.workspaceId,
+          campaignId_leadId: {
             campaignId,
             leadId: lead.id,
           },
         },
         update: {},
         create: {
-          workspaceId: actor.workspaceId,
           campaignId,
           leadId: lead.id,
           status: 'ACTIVE',
@@ -817,10 +778,7 @@ export class CampaignService {
       const idempotencyKey = `campaign:${campaignId}:lead:${lead.id}:step:${firstStep.id}`;
       const existingJob = await this.prisma.client.emailJob.findUnique({
         where: {
-          workspaceId_idempotencyKey: {
-            workspaceId: actor.workspaceId,
-            idempotencyKey,
-          },
+          idempotencyKey,
         },
         select: { id: true },
       });
@@ -842,7 +800,6 @@ export class CampaignService {
       const jobRecord = await this.prisma.client.$transaction(async (tx) => {
         const createdJob = await tx.emailJob.create({
           data: {
-            workspaceId: actor.workspaceId,
             campaignId,
             campaignLeadId: campaignLead.id,
             emailAccountId: account.id,
@@ -859,7 +816,6 @@ export class CampaignService {
 
         await tx.emailEvent.create({
           data: {
-            workspaceId: actor.workspaceId,
             emailJobId: createdJob.id,
             type: 'QUEUED',
             occurredAt: new Date(),
@@ -870,13 +826,12 @@ export class CampaignService {
         return createdJob;
       });
 
-      const bullJobId = `${actor.workspaceId}:${idempotencyKey}`;
+      const bullJobId = idempotencyKey;
       if (isFuture) {
         await this.scheduledEmailsQueue.add(
           'dispatch-scheduled-email',
           {
             emailJobId: jobRecord.id,
-            workspaceId: actor.workspaceId,
             scheduledAt: targetSendAt.toISOString(),
           },
           {
@@ -890,7 +845,6 @@ export class CampaignService {
           'send-email',
           {
             emailJobId: jobRecord.id,
-            workspaceId: actor.workspaceId,
             emailAccountId: account.id,
             idempotencyKey,
             toEmail: lead.email,
@@ -910,7 +864,7 @@ export class CampaignService {
       queuedJobs += 1;
     }
 
-    const updatedDetail = await this.getCampaign(actor.workspaceId, campaignId);
+    const updatedDetail = await this.getCampaign(campaignId);
     return {
       campaign: updatedDetail,
       enrolledLeads,
@@ -920,7 +874,6 @@ export class CampaignService {
   }
 
   async previewEmail(
-    workspaceId: string,
     dto: PreviewEmailDto,
   ): Promise<PreviewEmailResponse> {
     let context: PersonalizationContext = {
@@ -933,7 +886,7 @@ export class CampaignService {
 
     if (dto.leadId) {
       const lead = await this.prisma.client.lead.findUnique({
-        where: { id_workspaceId: { id: dto.leadId, workspaceId } },
+        where: { id: dto.leadId },
       });
       if (lead) {
         context = {

@@ -20,7 +20,6 @@ export interface LeadListRef {
 
 export interface LeadItem {
   id: string;
-  workspaceId: string;
   email: string;
   firstName: string | null;
   lastName: string | null;
@@ -70,7 +69,6 @@ export type SortOrder = 'asc' | 'desc';
 
 export interface LeadListItem {
   id: string;
-  workspaceId: string;
   name: string;
   description: string | null;
   leadCount: number;

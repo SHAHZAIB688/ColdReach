@@ -35,10 +35,8 @@ export class EmailAccountController {
   constructor(private readonly emailAccountService: EmailAccountService) {}
 
   @Get()
-  async listAccounts(
-    @CurrentOwner() owner: OwnerContext,
-  ): Promise<ApiSuccess<EmailAccountItem[]>> {
-    const data = await this.emailAccountService.listAccounts(owner.workspaceId);
+  async listAccounts(): Promise<ApiSuccess<EmailAccountItem[]>> {
+    const data = await this.emailAccountService.listAccounts();
     return { data };
   }
 

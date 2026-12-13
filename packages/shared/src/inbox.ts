@@ -32,7 +32,6 @@ export interface ConversationMessageItem {
 
 export interface ConversationListItem {
   id: string;
-  workspaceId: string;
   status: ConversationStatus;
   isRead: boolean;
   subject: string | null;

@@ -38,38 +38,28 @@ export class InboxController {
 
   @Get('conversations')
   async listConversations(
-    @CurrentOwner() owner: OwnerContext,
     @Query(new ZodValidationPipe(listConversationsQuerySchema))
     query: ListConversationsQueryDto,
   ): Promise<ApiSuccess<ConversationListItem[]>> {
-    const data = await this.inboxService.listConversations(owner.workspaceId, query);
+    const data = await this.inboxService.listConversations(query);
     return { data };
   }
 
   @Get('conversations/:conversationId')
   async getConversation(
-    @CurrentOwner() owner: OwnerContext,
     @Param('conversationId') conversationId: string,
   ): Promise<ApiSuccess<ConversationDetailItem>> {
-    const data = await this.inboxService.getConversation(
-      owner.workspaceId,
-      conversationId,
-    );
+    const data = await this.inboxService.getConversation(conversationId);
     return { data };
   }
 
   @Patch('conversations/:conversationId')
   async updateConversation(
-    @CurrentOwner() owner: OwnerContext,
     @Param('conversationId') conversationId: string,
     @Body(new ZodValidationPipe(updateConversationSchema))
     dto: UpdateConversationDto,
   ): Promise<ApiSuccess<ConversationDetailItem>> {
-    const data = await this.inboxService.updateConversation(
-      owner,
-      conversationId,
-      dto,
-    );
+    const data = await this.inboxService.updateConversation(conversationId, dto);
     return { data };
   }
 
@@ -95,10 +85,9 @@ export class InboxController {
   @HttpCode(HttpStatus.OK)
   @Post('webhooks/events')
   async ingestWebhook(
-    @CurrentOwner() owner: OwnerContext,
     @Body(new ZodValidationPipe(webhookEventSchema)) dto: WebhookEventDto,
   ): Promise<ApiSuccess<ProviderWebhookEventResponse>> {
-    const data = await this.inboxService.ingestWebhookEvent(owner.workspaceId, dto);
+    const data = await this.inboxService.ingestWebhookEvent(dto);
     return { data };
   }
 }

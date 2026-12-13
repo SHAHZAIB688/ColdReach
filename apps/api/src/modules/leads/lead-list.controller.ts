@@ -31,10 +31,8 @@ export class LeadListController {
   constructor(private readonly leadListService: LeadListService) {}
 
   @Get()
-  async listLeadLists(
-    @CurrentOwner() owner: OwnerContext,
-  ): Promise<ApiSuccess<LeadListItem[]>> {
-    const data = await this.leadListService.listLeadLists(owner.workspaceId);
+  async listLeadLists(): Promise<ApiSuccess<LeadListItem[]>> {
+    const data = await this.leadListService.listLeadLists();
     return { data };
   }
 

@@ -30,7 +30,6 @@ export class AnalyticsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getDashboard(
-    workspaceId: string,
     range: AnalyticsDateRange = '7D',
   ): Promise<AnalyticsDashboardResponse> {
     const days = getDaysForRange(range);
@@ -42,7 +41,6 @@ export class AnalyticsService {
       await Promise.all([
         this.prisma.client.emailEvent.findMany({
           where: {
-            workspaceId,
             occurredAt: { gte: fromDate, lte: toDate },
           },
           select: {
@@ -58,7 +56,6 @@ export class AnalyticsService {
           },
         }),
         this.prisma.client.campaign.findMany({
-          where: { workspaceId },
           orderBy: { createdAt: 'desc' },
           select: {
             id: true,
@@ -68,7 +65,6 @@ export class AnalyticsService {
           },
         }),
         this.prisma.client.emailAccount.findMany({
-          where: { workspaceId },
           orderBy: { createdAt: 'desc' },
           select: {
             id: true,
@@ -79,7 +75,6 @@ export class AnalyticsService {
         }),
         this.prisma.client.lead.count({
           where: {
-            workspaceId,
             status: 'UNSUBSCRIBED',
             updatedAt: { gte: fromDate, lte: toDate },
           },

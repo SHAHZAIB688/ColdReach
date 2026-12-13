@@ -30,7 +30,7 @@ export class VerificationService {
     leadId: string,
   ): Promise<BulkVerifyLeadsResponse> {
     const lead = await this.prisma.client.lead.findUnique({
-      where: { id_workspaceId: { id: leadId, workspaceId: actor.workspaceId } },
+      where: { id: leadId },
       select: { id: true },
     });
     if (!lead) {
@@ -46,7 +46,6 @@ export class VerificationService {
     const uniqueIds = Array.from(new Set(dto.leadIds));
     const leads = await this.prisma.client.lead.findMany({
       where: {
-        workspaceId: actor.workspaceId,
         id: { in: uniqueIds },
       },
       select: {
@@ -72,7 +71,6 @@ export class VerificationService {
     const eligibleIds = eligible.map((l) => l.id);
     await this.prisma.client.lead.updateMany({
       where: {
-        workspaceId: actor.workspaceId,
         id: { in: eligibleIds },
       },
       data: { verificationStatus: 'PENDING' },
@@ -83,12 +81,11 @@ export class VerificationService {
       eligible.map((lead) => ({
         name: 'verify-lead-email',
         data: {
-          workspaceId: actor.workspaceId,
           leadId: lead.id,
           email: lead.email,
         },
         opts: {
-          jobId: `verify:${actor.workspaceId}:${lead.id}:${batchTag}`,
+          jobId: `verify:${lead.id}:${batchTag}`,
           attempts: 3,
           backoff: { type: 'exponential', delay: 3000 },
           removeOnComplete: 500,
@@ -103,12 +100,9 @@ export class VerificationService {
     };
   }
 
-  async getLeadHistory(
-    workspaceId: string,
-    leadId: string,
-  ): Promise<EmailVerificationResultItem[]> {
+  async getLeadHistory(leadId: string): Promise<EmailVerificationResultItem[]> {
     const lead = await this.prisma.client.lead.findUnique({
-      where: { id_workspaceId: { id: leadId, workspaceId } },
+      where: { id: leadId },
       select: { id: true },
     });
     if (!lead) {
@@ -116,14 +110,13 @@ export class VerificationService {
     }
 
     const rows = await this.prisma.client.emailVerificationResult.findMany({
-      where: { workspaceId, leadId },
+      where: { leadId },
       orderBy: { checkedAt: 'desc' },
       take: 25,
     });
 
     return rows.map((r) => ({
       id: r.id,
-      workspaceId: r.workspaceId,
       leadId: r.leadId,
       email: r.email,
       status: r.status as LeadVerificationStatus,
@@ -139,17 +132,16 @@ export class VerificationService {
     }));
   }
 
-  async getUsageSummary(workspaceId: string): Promise<VerificationUsageSummary> {
+  async getUsageSummary(): Promise<VerificationUsageSummary> {
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
     const [allTimeAgg, last30Agg, grouped] = await Promise.all([
       this.prisma.client.usageRecord.aggregate({
-        where: { workspaceId, metric: 'EMAIL_VERIFIED' },
+        where: { metric: 'EMAIL_VERIFIED' },
         _sum: { quantity: true },
       }),
       this.prisma.client.usageRecord.aggregate({
         where: {
-          workspaceId,
           metric: 'EMAIL_VERIFIED',
           occurredAt: { gte: thirtyDaysAgo },
         },
@@ -157,7 +149,6 @@ export class VerificationService {
       }),
       this.prisma.client.lead.groupBy({
         by: ['verificationStatus'],
-        where: { workspaceId },
         _count: { _all: true },
       }),
     ]);

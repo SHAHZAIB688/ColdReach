@@ -55,10 +55,9 @@ export class InboxService {
   }
 
   async listConversations(
-    workspaceId: string,
     query: ListConversationsQueryDto,
   ): Promise<ConversationListItem[]> {
-    const where: Prisma.ConversationWhereInput = { workspaceId };
+    const where: Prisma.ConversationWhereInput = {};
     if (query.status) where.status = query.status;
     if (query.isRead !== undefined) where.isRead = query.isRead;
     if (query.emailAccountId) where.emailAccountId = query.emailAccountId;
@@ -106,7 +105,6 @@ export class InboxService {
 
     return rows.map((row) => ({
       id: row.id,
-      workspaceId: row.workspaceId,
       status: row.status as ConversationStatus,
       isRead: row.isRead,
       subject: row.subject,
@@ -131,11 +129,10 @@ export class InboxService {
   }
 
   async getConversation(
-    workspaceId: string,
     conversationId: string,
   ): Promise<ConversationDetailItem> {
     const row = await this.prisma.client.conversation.findFirst({
-      where: { id: conversationId, workspaceId },
+      where: { id: conversationId },
       include: {
         lead: {
           select: {
@@ -169,7 +166,6 @@ export class InboxService {
     const lastMessage = row.messages[row.messages.length - 1];
     return {
       id: row.id,
-      workspaceId: row.workspaceId,
       status: row.status as ConversationStatus,
       isRead: row.isRead,
       subject: row.subject,
@@ -205,12 +201,11 @@ export class InboxService {
   }
 
   async updateConversation(
-    actor: OwnerContext,
     conversationId: string,
     dto: UpdateConversationDto,
   ): Promise<ConversationDetailItem> {
     const existing = await this.prisma.client.conversation.findFirst({
-      where: { id: conversationId, workspaceId: actor.workspaceId },
+      where: { id: conversationId },
       select: { id: true, emailAccountId: true },
     });
     if (!existing) {
@@ -219,11 +214,7 @@ export class InboxService {
 
     await this.prisma.client.conversation.update({
       where: {
-        id_workspaceId_emailAccountId: {
-          id: existing.id,
-          workspaceId: actor.workspaceId,
-          emailAccountId: existing.emailAccountId,
-        },
+        id: existing.id,
       },
       data: {
         ...(dto.status !== undefined ? { status: dto.status } : {}),
@@ -231,7 +222,7 @@ export class InboxService {
       },
     });
 
-    return this.getConversation(actor.workspaceId, conversationId);
+    return this.getConversation(conversationId);
   }
 
   async syncWorkspaceReplies(
@@ -240,7 +231,6 @@ export class InboxService {
   ): Promise<SyncRepliesResponse> {
     const accounts = await this.prisma.client.emailAccount.findMany({
       where: {
-        workspaceId: actor.workspaceId,
         ...(accountId ? { id: accountId } : { status: 'ACTIVE' }),
       },
     });
@@ -296,7 +286,7 @@ export class InboxService {
         const reEncrypted = encryptJsonCredential(creds, this.encryptionKey);
         await this.prisma.client.emailAccount.update({
           where: {
-            id_workspaceId: { id: account.id, workspaceId: actor.workspaceId },
+            id: account.id,
           },
           data: {
             credentialsCiphertext: Uint8Array.from(reEncrypted.ciphertext),
@@ -314,7 +304,6 @@ export class InboxService {
       accountsSynced += 1;
       for (const msg of inboundMessages) {
         const res = await this.ingestInboundMessage(
-          actor.workspaceId,
           account.id,
           account.emailAddress,
           msg,
@@ -325,7 +314,7 @@ export class InboxService {
 
       await this.prisma.client.emailAccount.update({
         where: {
-          id_workspaceId: { id: account.id, workspaceId: actor.workspaceId },
+          id: account.id,
         },
         data: { lastCheckedAt: new Date() },
       });
@@ -340,15 +329,13 @@ export class InboxService {
   }
 
   async ingestInboundMessage(
-    workspaceId: string,
     emailAccountId: string,
     accountEmailAddress: string,
     msg: ProviderInboundMessage,
   ): Promise<{ ingested: boolean; matchedReply: boolean }> {
     const existingMessage = await this.prisma.client.emailMessage.findUnique({
       where: {
-        workspaceId_emailAccountId_providerMessageId: {
-          workspaceId,
+        emailAccountId_providerMessageId: {
           emailAccountId,
           providerMessageId: msg.providerMessageId,
         },
@@ -361,7 +348,7 @@ export class InboxService {
 
     const fromEmail = normalizeEmail(msg.fromEmail);
     const lead = await this.prisma.client.lead.findUnique({
-      where: { workspaceId_email: { workspaceId, email: fromEmail } },
+      where: { email: fromEmail },
       select: { id: true, email: true, status: true },
     });
 
@@ -371,7 +358,6 @@ export class InboxService {
 
     const activeCampaignLead = await this.prisma.client.campaignLead.findFirst({
       where: {
-        workspaceId,
         leadId: lead.id,
         status: { in: ['PENDING', 'ACTIVE'] },
       },
@@ -383,8 +369,7 @@ export class InboxService {
       let conversation = msg.providerThreadId
         ? await tx.conversation.findUnique({
             where: {
-              workspaceId_emailAccountId_providerThreadId: {
-                workspaceId,
+              emailAccountId_providerThreadId: {
                 emailAccountId,
                 providerThreadId: msg.providerThreadId,
               },
@@ -394,7 +379,7 @@ export class InboxService {
 
       if (!conversation) {
         conversation = await tx.conversation.findFirst({
-          where: { workspaceId, emailAccountId, leadId: lead.id },
+          where: { emailAccountId, leadId: lead.id },
           orderBy: { createdAt: 'desc' },
         });
       }
@@ -402,11 +387,7 @@ export class InboxService {
       if (conversation) {
         conversation = await tx.conversation.update({
           where: {
-            id_workspaceId_emailAccountId: {
-              id: conversation.id,
-              workspaceId,
-              emailAccountId,
-            },
+            id: conversation.id,
           },
           data: {
             status: 'OPEN',
@@ -422,7 +403,6 @@ export class InboxService {
       } else {
         conversation = await tx.conversation.create({
           data: {
-            workspaceId,
             leadId: lead.id,
             emailAccountId,
             campaignId: activeCampaignLead?.campaignId ?? null,
@@ -438,7 +418,6 @@ export class InboxService {
 
       await tx.emailMessage.create({
         data: {
-          workspaceId,
           emailAccountId,
           conversationId: conversation.id,
           providerMessageId: msg.providerMessageId,
@@ -453,14 +432,13 @@ export class InboxService {
       });
 
       await tx.lead.update({
-        where: { id_workspaceId: { id: lead.id, workspaceId } },
+        where: { id: lead.id },
         data: { status: 'REPLIED' },
       });
 
       // Stop future automated sequence steps on qualifying reply
       await tx.campaignLead.updateMany({
         where: {
-          workspaceId,
           leadId: lead.id,
           status: { in: ['PENDING', 'ACTIVE'] },
         },
@@ -468,13 +446,12 @@ export class InboxService {
       });
 
       const activeCampaignLeads = await tx.campaignLead.findMany({
-        where: { workspaceId, leadId: lead.id },
+        where: { leadId: lead.id },
         select: { id: true },
       });
       if (activeCampaignLeads.length > 0) {
         await tx.emailJob.updateMany({
           where: {
-            workspaceId,
             campaignLeadId: { in: activeCampaignLeads.map((c) => c.id) },
             status: { in: ['PENDING', 'SCHEDULED'] },
           },
@@ -484,7 +461,6 @@ export class InboxService {
 
       await tx.emailEvent.create({
         data: {
-          workspaceId,
           providerEventId: `reply:${emailAccountId}:${msg.providerMessageId}`,
           type: 'REPLIED',
           occurredAt: msg.receivedAt,
@@ -502,15 +478,11 @@ export class InboxService {
   }
 
   async ingestWebhookEvent(
-    workspaceId: string,
     dto: WebhookEventDto,
   ): Promise<ProviderWebhookEventResponse> {
     const existing = await this.prisma.client.emailEvent.findUnique({
       where: {
-        workspaceId_providerEventId: {
-          workspaceId,
-          providerEventId: dto.providerEventId,
-        },
+        providerEventId: dto.providerEventId,
       },
       select: { id: true },
     });
@@ -522,7 +494,6 @@ export class InboxService {
     const occurredAt = new Date(dto.occurredAt);
     await this.prisma.client.emailEvent.create({
       data: {
-        workspaceId,
         emailJobId: dto.emailJobId ?? null,
         emailMessageId: dto.emailMessageId ?? null,
         providerEventId: dto.providerEventId,
@@ -536,7 +507,7 @@ export class InboxService {
 
     if (dto.emailJobId && ['BOUNCED', 'COMPLAINED', 'REPLIED'].includes(dto.type)) {
       const job = await this.prisma.client.emailJob.findUnique({
-        where: { id_workspaceId: { id: dto.emailJobId, workspaceId } },
+        where: { id: dto.emailJobId },
         select: { toEmail: true, campaignId: true, campaignLeadId: true },
       });
 
@@ -552,14 +523,12 @@ export class InboxService {
           this.prisma.client.campaignLead.updateMany({
             where: {
               id: job.campaignLeadId,
-              workspaceId,
               campaignId: job.campaignId,
             },
             data: { status: nextStatus },
           }),
           this.prisma.client.emailJob.updateMany({
             where: {
-              workspaceId,
               campaignId: job.campaignId,
               campaignLeadId: job.campaignLeadId,
               status: { in: ['PENDING', 'SCHEDULED'] },
@@ -573,17 +542,16 @@ export class InboxService {
         const email = normalizeEmail(job.toEmail);
         await this.prisma.client.$transaction([
           this.prisma.client.suppression.upsert({
-            where: { workspaceId_email: { workspaceId, email } },
+            where: { email },
             update: {},
             create: {
-              workspaceId,
               email,
               reason: dto.type === 'BOUNCED' ? 'HARD_BOUNCE' : 'COMPLAINT',
               source: 'webhook',
             },
           }),
           this.prisma.client.lead.updateMany({
-            where: { workspaceId, email },
+            where: { email },
             data: { status: dto.type === 'BOUNCED' ? 'BOUNCED' : 'UNSUBSCRIBED' },
           }),
         ]);
